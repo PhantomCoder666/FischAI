@@ -1,8 +1,8 @@
 {
   "catalog_name": "Fisch Wiki rods and passives",
-  "catalog_version": 3,
+  "catalog_version": 4,
   "updated": "2026-12-05",
-  "coverage": "All 142 rods on the selected Fisch Wiki rods index. 130 entries have passive details documented, 11 pages explicitly show no passive, and Bloomspire is partial because its wiki page is a stub with upgrade-dependent variants. Passive facts use source links per entry; some recently added rods use linked secondary guides where the wiki page omits the mechanics.",
+  "coverage": "All 142 rods on the selected Fisch Wiki rods index plus Astralhook Rod from the current Fisch Wiki page. 131 entries have passive details documented, 11 pages explicitly show no passive, and Bloomspire is partial because its wiki page is a stub with upgrade-dependent variants. Passive facts use source links per entry; some recently added rods use linked secondary guides where the wiki page omits the mechanics.",
   "sources": [
     {
       "title": "Rods | Fisch Wiki",
@@ -18,6 +18,11 @@
       "title": "Fishing Rods with passives | Fisch Wiki Fandom",
       "url": "https://fisch.fandom.com/wiki/Category:Fishing_Rods_with_passives",
       "note": "Cross-reference category for rods tagged with passives; its 144-page scope differs from the selected 142-rod index."
+    },
+    {
+      "title": "Astralhook Rod | Fisch Wiki",
+      "url": "https://fisch.wiki/wiki/astralhook-rod/",
+      "note": "Used for Astralhook stats and the falling-star, Enchanted Pool, and perfect-catch passive descriptions."
     }
   ],
   "rods": [
@@ -2008,6 +2013,20 @@
       "source_note": "Passive details from Fisch Wiki page or cited Fisch guide; see passive_source_url.",
       "wiki_description": "A mystical rod that rewards skilled fishers, granting a stackable 5% XP bonus for every perfect catch in a row up to 80%.",
       "passive_source_url": "https://fisch.fandom.com/wiki/Wisdom_Rod"
+    },
+    {
+      "name": "Astralhook Rod",
+      "lure_speed": 100,
+      "luck": 200,
+      "control": 0.2,
+      "resilience": 20,
+      "max_weight_kg": null,
+      "passive": "+15% Progress Speed. Falling Star: every 1.2–2.4 seconds a star adds +15% progress. After 15 catches, Enchanted Pool lasts 45 seconds and applies Astral (3×) at 75–100%. A perfect cast followed by a perfect catch has a 10% chance to grant an undiscovered bestiary fish with Stardust (4×).",
+      "passive_status": "documented",
+      "source_url": "https://fisch.wiki/wiki/astralhook-rod/",
+      "source_note": "Added from Fisch Wiki page; perfect-cast bestiary rewards are not fully represented in the one-fish simulator.",
+      "wiki_description": "Level 2500 rod with starfall progress and Enchanted Pool passives.",
+      "passive_source_url": "https://fisch.wiki/wiki/astralhook-rod/"
     }
   ]
 }

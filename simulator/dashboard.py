@@ -44,7 +44,7 @@ function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setT
 function log(s){const row=document.createElement('div');row.innerHTML=`<time>${new Date().toLocaleTimeString()}</time>${s}`;$('feed').prepend(row);while($('feed').children.length>40)$('feed').lastChild.remove()}
 function draw(){const box=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1;if(canvas.width!==Math.round(box.width*dpr)||canvas.height!==Math.round(box.height*dpr)){canvas.width=Math.round(box.width*dpr);canvas.height=Math.round(box.height*dpr)}const w=box.width,h=box.height;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);const pad={l:34,r:8,t:12,b:22},cw=w-pad.l-pad.r,ch=h-pad.t-pad.b;ctx.font='10px system-ui';ctx.strokeStyle='#263650';ctx.fillStyle='#8092ad';ctx.lineWidth=1;for(let i=0;i<=4;i++){const y=pad.t+ch*i/4;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();ctx.fillText((1-i*.5).toFixed(1),3,y+3)}if(points.length<2)return;function line(key,color,min,max){ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2;points.forEach((p,i)=>{const x=pad.l+cw*i/(points.length-1),v=Math.max(min,Math.min(max,p[key]));const y=pad.t+ch*(1-(v-min)/(max-min));i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}line('reward','#59e1d2',-1,1);line('rate','#ffc76b',0,1)}
 async function api(path,opts){const r=await fetch(path,opts);const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j}
-async function refresh(){try{const s=await api('/api/status');$('dot').classList.toggle('live',s.running);$('status').textContent=s.running?'Training · live updates':s.error?'Stopped · error':'Idle · ready to train';$('start').disabled=s.running;$('full').disabled=s.running;$('stop').disabled=!s.running;$('episode').textContent=s.episode.toLocaleString();$('episodeSub').textContent=`of ${s.total.toLocaleString()}`;$('rate').textContent=s.rate===null?'—':`${(s.rate*100).toFixed(1)}%`;$('reward').textContent=s.reward===null?'—':s.reward.toFixed(3);$('states').textContent=s.states.toLocaleString();$('progress').style.width=`${s.total?100*s.episode/s.total:0}%`;$('percent').textContent=s.total?`${(100*s.episode/s.total).toFixed(1)}%`:'0%';$('progressText').textContent=s.running?`${s.mode==='full'?`Rod ${s.rod_index}/${s.rod_count} · `:''}Training in progress`:s.episode?`Finished ${s.episode.toLocaleString()} episodes`:'No training run';$('currentRod').textContent=s.rod||'—';$('epsilon').textContent=s.epsilon===null?'—':s.epsilon.toFixed(3);$('lastResult').textContent=s.last_result||'—';$('catchProgress').style.width=`${(s.catch_progress||0)*100}%`;$('catchText').textContent=s.running?`Catch progress ${(s.catch_progress*100).toFixed(0)}%`:'Waiting for the next episode';$('steps').textContent=s.steps?`${s.steps} steps`:'';$('elapsed').textContent=s.elapsed||'00:00';if(s.history.length!==points.length||s.history.at(-1)?.episode!==points.at(-1)?.episode){points=s.history;draw()}if(s.log_count>lastLog){for(const line of s.logs.slice(0,s.log_count-lastLog).reverse())log(line);lastLog=s.log_count}if(s.error&&!seenDone){toast(s.error);seenDone=true}else if(!s.running&&s.episode&& !seenDone){log(`Saved policy after ${s.episode} episodes.`);seenDone=true}}catch(e){$('status').textContent='Server connection lost'}}
+async function refresh(){try{const s=await api('/api/status');$('dot').classList.toggle('live',s.running);$('status').textContent=s.running?`Training · resumed at ${s.previous_episodes.toLocaleString()} episodes`:s.error?'Stopped · error':'Idle · ready to train';$('start').disabled=s.running;$('full').disabled=s.running;$('stop').disabled=!s.running;$('episode').textContent=s.episode.toLocaleString();$('episodeSub').textContent=`of ${s.total.toLocaleString()}`;$('rate').textContent=s.rate===null?'—':`${(s.rate*100).toFixed(1)}%`;$('reward').textContent=s.reward===null?'—':s.reward.toFixed(3);$('states').textContent=s.states.toLocaleString();$('progress').style.width=`${s.total?100*s.episode/s.total:0}%`;$('percent').textContent=s.total?`${(100*s.episode/s.total).toFixed(1)}%`:'0%';$('progressText').textContent=s.running?`${s.mode==='full'?`Rod ${s.rod_index}/${s.rod_count} · `:''}Training in progress`:s.episode?`Finished ${s.episode.toLocaleString()} episodes`:'No training run';$('currentRod').textContent=s.rod||'—';$('epsilon').textContent=s.epsilon===null?'—':s.epsilon.toFixed(3);$('lastResult').textContent=s.last_result||'—';$('catchProgress').style.width=`${(s.catch_progress||0)*100}%`;$('catchText').textContent=s.running?`Catch progress ${(s.catch_progress*100).toFixed(0)}%`:'Waiting for the next episode';$('steps').textContent=s.steps?`${s.steps} steps`:'';$('elapsed').textContent=s.elapsed||'00:00';if(s.history.length!==points.length||s.history.at(-1)?.episode!==points.at(-1)?.episode){points=s.history;draw()}if(s.log_count>lastLog){for(const line of s.logs.slice(0,s.log_count-lastLog).reverse())log(line);lastLog=s.log_count}if(s.error&&!seenDone){toast(s.error);seenDone=true}else if(!s.running&&s.episode&& !seenDone){log(`Saved policy after ${s.episode} episodes.`);seenDone=true}}catch(e){$('status').textContent='Server connection lost'}}
 async function init(){const d=await api('/api/rods');for(const r of d.rods){const o=document.createElement('option');o.value=r.name;o.textContent=r.name;$('rod').append(o)}await refresh();setInterval(refresh,500)}
 $('start').onclick=async()=>{try{seenDone=false;lastLog=0;points=[];await api('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rod:$('rod').value,episodes:+$('episodes').value,seed:+$('seed').value,alpha:+$('alpha').value,gamma:+$('gamma').value})});log('Training started.')}catch(e){toast(e.message)}};
 $('full').onclick=async()=>{try{seenDone=false;lastLog=0;points=[];await api('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rod:'*',mode:'full',episodes:+$('episodes').value,seed:+$('seed').value,alpha:+$('alpha').value,gamma:+$('gamma').value})});log('Full training started: every rod, in catalog order.')}catch(e){toast(e.message)}};
@@ -62,6 +62,7 @@ class TrainingRun:
         self.rod = ""
         self.mode = "single"
         self.rod_index = self.rod_count = 0
+        self.previous_episodes = 0
         self.epsilon: float | None = None
         self.last_result = ""
         self.catch_progress = 0.0
@@ -97,6 +98,7 @@ class TrainingRun:
             self.log_lines.clear()
             self.history.clear()
             self.last_reward = self.last_rate = None
+            self.previous_episodes = 0
             self.worker = threading.Thread(target=self._train, args=(config,), daemon=True)
             self.worker.start()
 
@@ -105,12 +107,20 @@ class TrainingRun:
 
     def _train(self, c: dict[str, Any]) -> None:
         try:
-            agent = QLearningAgent(seed=c["seed"])
+            if MODEL_PATH.exists():
+                agent, previous_metadata = QLearningAgent.load(MODEL_PATH, seed=c["seed"])
+                previous_episodes = int(previous_metadata.get("episodes", 0))
+            else:
+                agent, previous_metadata, previous_episodes = QLearningAgent(seed=c["seed"]), {}, 0
+            with self.lock:
+                self.previous_episodes = previous_episodes
+                self.log_lines.append(f"Resumed saved policy at {previous_episodes:,} episodes with {len(agent.q):,} learned states." if previous_episodes else f"Started a new policy with {len(agent.q):,} learned states.")
             rods = load_rods()
             full_rods = c.get("mode") == "full"
             selected_rods = rods if full_rods else [find_rod(c["rod"])] if c["rod"] != "*" else []
             fixed_rod = selected_rods[0] if len(selected_rods) == 1 and not full_rods else None
             rng = __import__("random").Random(c["seed"])
+            passive_sessions: dict[str, dict[str, Any]] = {}
             rewards: deque[float] = deque(maxlen=100)
             successes: deque[int] = deque(maxlen=100)
             curriculum = selected_rods or [None]
@@ -128,8 +138,9 @@ class TrainingRun:
                         break
                     episode = completed + 1
                     rod = selected_rod or rng.choice(rods)
-                    epsilon = max(0.03, 1.0 - episode / max(1, total_episodes) * 0.97)
-                    env = FishingEnvironment(rod=rod, seed=c["seed"] + episode)
+                    epsilon = max(0.03, 1.0 - (previous_episodes + episode) / max(1, previous_episodes + total_episodes) * 0.97)
+                    env = FishingEnvironment(rod=rod, seed=c["seed"] + episode,
+                                             passive_session=passive_sessions.setdefault(rod.name, {}))
                     obs = env.reset()
                     total_reward = 0.0
                     with self.lock:
@@ -156,18 +167,20 @@ class TrainingRun:
                     with self.lock:
                         self.episode = completed
                         self.states = len(agent.q)
-                        self.last_result = "caught" if env.catch_completed else "timed out"
+                        result_detail = ", ".join(env.catch_mutations) or (env.passive_events[-1] if env.passive_events else "")
+                        self.last_result = (f"caught ${env.catch_value:.1f} {env.catch_rarity}" + (f" / {result_detail}" if result_detail else "")) if env.catch_completed else "timed out"
+                        self.passive_event = env.passive_events[-1] if env.passive_events else (", ".join(env.catch_mutations) or "none")
                         self.history.append({"episode": completed, "reward": avg_reward, "rate": rate})
                         self.last_reward = avg_reward
                         self.last_rate = rate
                         if completed == 1 or completed % 100 == 0 or completed == total_episodes:
                             self.log_lines.append(f"Episode {completed:,}: {self.last_result}; rolling catch {rate:.0%}, reward {avg_reward:.3f}.")
                         if completed % 250 == 0:
-                            agent.save(MODEL_PATH, {"episodes": completed, "seed": c["seed"], "rod": "full catalog" if full_rods else "mixed" if fixed_rod is None else fixed_rod.name, "environment": "toy catch-bar simulator"})
+                            agent.save(MODEL_PATH, {"episodes": previous_episodes + completed, "last_run_episodes": completed, "training_runs": int(previous_metadata.get("training_runs", 0)) + 1, "seed": c["seed"], "rod": "full catalog" if full_rods else "mixed" if fixed_rod is None else fixed_rod.name, "environment": "toy catch-bar simulator"})
                 if full_rods and not self.stop_event.is_set():
                     with self.lock:
                         self.log_lines.append(f"Finished rod {rod_index}/{len(curriculum)}: {selected_rod.name}.")
-            agent.save(MODEL_PATH, {"episodes": completed, "seed": c["seed"], "rod": "full catalog" if full_rods else "mixed" if fixed_rod is None else fixed_rod.name, "environment": "toy catch-bar simulator"})
+            agent.save(MODEL_PATH, {"episodes": previous_episodes + completed, "last_run_episodes": completed, "training_runs": int(previous_metadata.get("training_runs", 0)) + 1, "seed": c["seed"], "rod": "full catalog" if full_rods else "mixed" if fixed_rod is None else fixed_rod.name, "environment": "toy catch-bar simulator"})
         except Exception as exc:  # surfaced in the dashboard status panel
             with self.lock:
                 self.error = str(exc)
@@ -182,7 +195,9 @@ class TrainingRun:
             return {"running": self.running, "episode": self.episode, "total": self.total,
                     "states": self.states, "rod": self.rod, "epsilon": self.epsilon,
                     "mode": self.mode, "rod_index": self.rod_index, "rod_count": self.rod_count,
-                    "last_result": self.last_result, "catch_progress": self.catch_progress,
+                    "previous_episodes": self.previous_episodes,
+                    "last_result": self.last_result, "passive_event": getattr(self, "passive_event", ""),
+                    "catch_progress": self.catch_progress,
                     "steps": self.steps, "elapsed": f"{elapsed//60:02d}:{elapsed%60:02d}",
                     "error": self.error, "history": list(self.history), "rate": self.last_rate,
                     "reward": self.last_reward, "logs": list(self.log_lines), "log_count": len(self.log_lines)}

@@ -23,7 +23,7 @@ class QLearningAgent:
         self.q: dict[str, list[float]] = defaultdict(lambda: [0.0] * len(self.ACTIONS))
 
     @staticmethod
-    def state(obs: dict[str, float | bool]) -> str:
+    def state(obs: dict[str, float | bool | str]) -> str:
         error = float(obs["fish_position"]) - float(obs["bar_position"])
         relative_velocity = float(obs["fish_velocity"]) - float(obs["bar_velocity"])
         return ",".join((
@@ -33,7 +33,7 @@ class QLearningAgent:
             str(min(9, int(float(obs["catch_progress"]) * 10))),
         ))
 
-    def act(self, obs: dict[str, float | bool], epsilon: float = 0.0) -> int:
+    def act(self, obs: dict[str, float | bool | str], epsilon: float = 0.0) -> int:
         state = self.state(obs)
         if self.rng.random() < epsilon:
             return self.rng.randrange(len(self.ACTIONS))

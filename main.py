@@ -15,20 +15,30 @@ MODEL_PATH = Path("models/fishing_agent.json")
 
 
 def train(args: argparse.Namespace) -> None:
-    agent = QLearningAgent(seed=args.seed)
+    previous_metadata = {}
+    if args.model.exists() and not args.fresh:
+        agent, previous_metadata = QLearningAgent.load(args.model, seed=args.seed)
+        print(f"Resumed saved policy with {len(agent.q)} states.")
+    else:
+        agent = QLearningAgent(seed=args.seed)
+    previous_episodes = int(previous_metadata.get("episodes", 0))
     rods = load_rods()
+    passive_sessions: dict[str, dict[str, object]] = {}
     rng = random.Random(args.seed)
     history: list[float] = []
     for episode in range(1, args.episodes + 1):
         rod = rng.choice(rods) if args.mixed_rods else find_rod(args.rod)
-        epsilon = max(args.epsilon_min, 1.0 - episode / max(1, args.episodes) * (1.0 - args.epsilon_min))
-        env = FishingEnvironment(rod=rod, seed=args.seed + episode)
+        epsilon = max(args.epsilon_min, 1.0 - (previous_episodes + episode) / max(1, previous_episodes + args.episodes) * (1.0 - args.epsilon_min))
+        env = FishingEnvironment(rod=rod, seed=args.seed + episode,
+                                 passive_session=passive_sessions.setdefault(rod.name, {}))
         history.append(agent.train_episode(env, epsilon, args.alpha, args.gamma))
         if episode % args.report_every == 0 or episode == args.episodes:
             recent = history[-args.report_every:]
             print(f"episode {episode}/{args.episodes} | avg reward {sum(recent)/len(recent):.3f} | "
                   f"states {len(agent.q)} | exploration {epsilon:.3f}")
-    metadata = {"episodes": args.episodes, "seed": args.seed, "mixed_rods": args.mixed_rods,
+    metadata = {"episodes": previous_episodes + args.episodes, "last_run_episodes": args.episodes,
+                "training_runs": int(previous_metadata.get("training_runs", 0)) + 1,
+                "seed": args.seed, "mixed_rods": args.mixed_rods,
                 "rod": "random catalog rods" if args.mixed_rods else args.rod,
                 "environment": "toy catch-bar simulator"}
     agent.save(args.model, metadata)
@@ -49,6 +59,7 @@ def main() -> None:
     p_train.add_argument("--epsilon-min", type=float, default=0.03)
     p_train.add_argument("--report-every", type=int, default=1000)
     p_train.add_argument("--model", type=Path, default=MODEL_PATH)
+    p_train.add_argument("--fresh", action="store_true", help="start without loading an existing policy")
     p_train.set_defaults(run=train)
 
     p_eval = sub.add_parser("evaluate", help="evaluate a saved policy on reproducible episodes")
