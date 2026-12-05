@@ -8,6 +8,7 @@ from pathlib import Path
 
 from simulator.agent import QLearningAgent, choose_rod, evaluate
 from simulator.catalog import find_rod, load_rods
+from simulator.dashboard import serve
 from simulator.environment import FishingEnvironment
 
 MODEL_PATH = Path("models/fishing_agent.json")
@@ -65,6 +66,11 @@ def main() -> None:
     p_pick = sub.add_parser("recommend", help="choose a rod for a simple catch goal")
     p_pick.add_argument("target", nargs="?", default="any", help="any, rare, difficult, or an exact catalog rod name")
     p_pick.set_defaults(run=recommend)
+
+    p_dashboard = sub.add_parser("dashboard", help="open the live browser training dashboard")
+    p_dashboard.add_argument("--host", default="127.0.0.1")
+    p_dashboard.add_argument("--port", type=int, default=8765)
+    p_dashboard.set_defaults(run=lambda a: serve(a.host, a.port))
 
     args = parser.parse_args()
     args.run(args)

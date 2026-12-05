@@ -4,6 +4,16 @@ A small local environment for experimenting with fishing policies without connec
 
 ## AI and training
 
+Launch the live dashboard in one terminal, then open the shown local URL in your browser:
+
+```powershell
+python main.py dashboard
+```
+
+Choose a rod curriculum (mixed rods or one catalog rod), set episode count and learning parameters, then press **Start training**. The dashboard shows rolling catch rate and reward, explored states, the current episode, and a live learning curve. **Stop** saves the partial policy. Training also checkpoints periodically to `models/fishing_agent.json`. Stop the dashboard with Ctrl+C.
+
+You can train from the command line too:
+
 ```powershell
 python main.py train --episodes 10000 --mixed-rods
 python main.py evaluate --rod "Heaven's Rod" --episodes 100
