@@ -1,6 +1,6 @@
 class FishingEnvironment:
 
- def __inint__ (self):
+ def __init__ (self):
     self.fish_position = 0.5
     self.fish_velocity = 0.0
 
@@ -11,3 +11,6 @@ class FishingEnvironment:
     self.catch_progress = 0.0
     self.perfect_catch = True
 
+    self.catch_completed = False
+    self.catch_failed = False
+    self.total_steps = 0

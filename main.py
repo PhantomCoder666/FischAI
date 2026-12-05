@@ -1,6 +1,6 @@
 from simulator.environment import FishingEnvironment
 
-env = FishingEnvironment
+env = FishingEnvironment()
 
 print("FischAI simulator started")
 print("Fish position:", env.fish_position)
