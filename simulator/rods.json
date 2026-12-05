@@ -2,7 +2,7 @@
   "catalog_name": "Fisch Wiki rods and passives",
   "catalog_version": 4,
   "updated": "2026-12-05",
-  "coverage": "All 142 rods on the selected Fisch Wiki rods index plus Astralhook Rod from the current Fisch Wiki page. 131 entries have passive details documented, 11 pages explicitly show no passive, and Bloomspire is partial because its wiki page is a stub with upgrade-dependent variants. Passive facts use source links per entry; some recently added rods use linked secondary guides where the wiki page omits the mechanics.",
+  "coverage": "All 142 rods on the selected Fisch Wiki rods index plus Astralhook Rod and Halibut Harpoon from current Fisch Wiki pages. 132 entries have passive details documented, 11 pages explicitly show no passive, and Bloomspire is partial because its wiki page is a stub with upgrade-dependent variants. Passive facts use source links per entry; some recently added rods use linked secondary guides where the wiki page omits the mechanics.",
   "sources": [
     {
       "title": "Rods | Fisch Wiki",
@@ -23,6 +23,11 @@
       "title": "Astralhook Rod | Fisch Wiki",
       "url": "https://fisch.wiki/wiki/astralhook-rod/",
       "note": "Used for Astralhook stats and the falling-star, Enchanted Pool, and perfect-catch passive descriptions."
+    },
+    {
+      "title": "Halibut Harpoon | Fisch Wiki",
+      "url": "https://fisch.wiki/wiki/halibut-harpoon/",
+      "note": "Used for Halibut Harpoon stats and rod-mode mutation, weight, and harpoon-volley passives."
     }
   ],
   "rods": [
@@ -551,12 +556,12 @@
       "control": 0.15,
       "resilience": 15,
       "max_weight_kg": 12000,
-      "passive": "A flaming rod with power that builds with every perfect catch, yielding a variety of unique mutations & a luck boost.",
+      "passive": "After 4 perfect catches, Ablaze I grants a 20% Ember (3x) chance, 5% Cracked (4x), and +10% luck for 2 minutes. After 8 more perfect catches while Ablaze I is active, Ablaze II grants 35% Ember, 10% Cracked, 5% Emberflame (5x), and +25% luck for 3 minutes.",
       "passive_status": "documented",
       "source_url": "https://rowikis.com/fisch/rods/blazebringer-rod/",
-      "source_note": "Passive/mutation text captured from Fisch Wiki rod page.",
+      "source_note": "Passive details refreshed from current Fisch Wiki page; see passive_source_url.",
       "wiki_description": "A flaming rod with power that builds with every perfect catch, yielding a variety of unique mutations & a luck boost.",
-      "passive_source_url": "https://rowikis.com/fisch/rods/blazebringer-rod/"
+      "passive_source_url": "https://fisch.wiki/wiki/blazebringer-rod/"
     },
     {
       "name": "Brine-Infused Rod",
@@ -733,12 +738,12 @@
       "control": 0.17,
       "resilience": 17,
       "max_weight_kg": 100000,
-      "passive": "Pulsing with energy and madness, some say the Dreamer himself occasionally awakens to seize a fish, with a 50% chance of Cursed Touch.",
+      "passive": "Every 2?4 catches, Cthulhu catches an extra fish from the current pool (average interval three catches). The regular catch has a 50% chance for Cursed Touch (5?).",
       "passive_status": "documented",
       "source_url": "https://rowikis.com/fisch/rods/great-dreamer-rod/",
-      "source_note": "Passive/mutation text captured from Fisch Wiki rod page.",
+      "source_note": "Passive details refreshed from current Fisch Wiki page; see passive_source_url.",
       "wiki_description": "Pulsing with energy and madness, some say the Dreamer himself occasionally awakens to seize a fish, with a 50% chance of Cursed Touch.",
-      "passive_source_url": "https://rowikis.com/fisch/rods/great-dreamer-rod/"
+      "passive_source_url": "https://fisch.wiki/wiki/great-dreamer-rod/"
     },
     {
       "name": "Abyssal Specter Rod",
@@ -761,12 +766,12 @@
       "control": 0.1,
       "resilience": 10,
       "max_weight_kg": null,
-      "passive": "Piercing stab can stun fish and add progress. Catching Scylla grants +50% Resilience (+50 percentage points).",
+      "passive": "Piercing stab can stun fish and add progress. Upon reeling in Scylla, gain +50 percentage points of resilience.",
       "passive_status": "documented",
       "source_url": "https://rowikis.com/fisch/rods/leviathans-fang-rod/",
-      "source_note": "Passive details from Fisch Wiki page or cited Fisch guide; see passive_source_url.",
+      "source_note": "Passive details refreshed from current Fisch Wiki page; see passive_source_url.",
       "wiki_description": "A weaponized rod forged to withstand the wrath of Scylla, carving through its relentless assaults with unyielding force.",
-      "passive_source_url": "https://fisch.fandom.com/wiki/Leviathan%27s_Fang_Rod"
+      "passive_source_url": "https://fisch.wiki/wiki/leviathans-fang-rod/"
     },
     {
       "name": "Challenger's Rod",
@@ -775,12 +780,12 @@
       "control": 0.2,
       "resilience": 35,
       "max_weight_kg": 200000,
-      "passive": "Often gives the Chilled mutation.",
+      "passive": "+25% Progress Speed while reeling. The wiki mentions a Chilled mutation chance but does not provide its odds.",
       "passive_status": "documented",
       "source_url": "https://rowikis.com/fisch/rods/challengers-rod/",
-      "source_note": "Passive/mutation text captured from Fisch Wiki rod page.",
+      "source_note": "Passive details refreshed from current Fisch Wiki page; see passive_source_url.",
       "wiki_description": "An ice-imbued rod for the most dedicated fishers.",
-      "passive_source_url": "https://rowikis.com/fisch/rods/challengers-rod/"
+      "passive_source_url": "https://fisch.wiki/wiki/challengers-rod/"
     },
     {
       "name": "Toxinburst Rod",
@@ -1349,12 +1354,12 @@
       "control": 0.23,
       "resilience": 66,
       "max_weight_kg": null,
-      "passive": "A rod born of torment and twilight, empowering night fishing with violent surges and larger prey; but twisting the mind with slower progress and unpredictable control.",
+      "passive": "Day: -50% fish weight, 25% Distraught (8.5x), +15 progress speed. Night: +50% fish size, -15% forced progress speed, 35% Distraught, and every 0.25 seconds a 33% chance to slash for +5% progress. Control reverses at a progress threshold.",
       "passive_status": "documented",
       "source_url": "https://rowikis.com/fisch/rods/dreambreaker/",
-      "source_note": "Passive/mutation text captured from Fisch Wiki rod page.",
+      "source_note": "Passive details refreshed from current Fisch Wiki page; see passive_source_url.",
       "wiki_description": "A rod born of torment and twilight, empowering night fishing with violent surges and larger prey; but twisting the mind with slower progress and unpredictable control.",
-      "passive_source_url": "https://rowikis.com/fisch/rods/dreambreaker/"
+      "passive_source_url": "https://fisch.wiki/wiki/dreambreaker/"
     },
     {
       "name": "Duskwire",
@@ -1461,12 +1466,12 @@
       "control": -0.05,
       "resilience": 45,
       "max_weight_kg": 500000,
-      "passive": "A radiant rod that channels the power of dreams, granting the Lucid mutation and rarely cloning catches; particularly under clear skies.",
+      "passive": "20% chance to grant Lucid (3.5x), increased to 30% in Clear weather. A Lucid fish is duplicated if caught; in Clear weather it is tripled and all copies get Lucid.",
       "passive_status": "documented",
       "source_url": "https://rowikis.com/fisch/rods/lucid-rod/",
-      "source_note": "Passive/mutation text captured from Fisch Wiki rod page.",
+      "source_note": "Passive details refreshed from current Fisch Wiki page; see passive_source_url.",
       "wiki_description": "A radiant rod that channels the power of dreams, granting the Lucid mutation and rarely cloning catches; particularly under clear skies.",
-      "passive_source_url": "https://rowikis.com/fisch/rods/lucid-rod/"
+      "passive_source_url": "https://fisch.wiki/wiki/lucid-rod/"
     },
     {
       "name": "Luminous Rod",
@@ -1671,12 +1676,12 @@
       "control": 0.05,
       "resilience": 20,
       "max_weight_kg": 3500,
-      "passive": "The Riptide Rod fills its Tide Meter by 1/3 with each Perfect Catch. At max, it enters `High Tide` for 5 casts. This will boost Lure Speed and Luck, provide a chance for the Tidal mutation, and a chance to catch a high-rarity fish.",
+      "passive": "Each Perfect Catch fills the Tide Meter by 20%. After five Perfect Catches, High Tide lasts five catches, granting +30% Luck and +35% Lure Speed.",
       "passive_status": "documented",
       "source_url": "https://rowikis.com/fisch/rods/riptide-rod/",
-      "source_note": "Passive/mutation text captured from Fisch Wiki rod page.",
+      "source_note": "Passive details refreshed from current Fisch Wiki page; see passive_source_url.",
       "wiki_description": "The Riptide Rod fills its Tide Meter by 1/3 with each Perfect Catch. At max, it enters `High Tide` for 5 casts. This will boost Lure Speed and Luck, provide a chance for the Tidal mutation, and a chance to catch a high-rarity fish.",
-      "passive_source_url": "https://rowikis.com/fisch/rods/riptide-rod/"
+      "passive_source_url": "https://fisch.wiki/wiki/riptide-rod/"
     },
     {
       "name": "Rod Of The Eternal King",
@@ -2027,6 +2032,20 @@
       "source_note": "Added from Fisch Wiki page; perfect-cast bestiary rewards are not fully represented in the one-fish simulator.",
       "wiki_description": "Level 2500 rod with starfall progress and Enchanted Pool passives.",
       "passive_source_url": "https://fisch.wiki/wiki/astralhook-rod/"
+    },
+    {
+      "name": "Halibut Harpoon",
+      "lure_speed": 132,
+      "luck": 288,
+      "control": 0.1,
+      "resilience": 56,
+      "max_weight_kg": null,
+      "passive": "+20% fish weight; 20% Bathyal (7x), 20% Thalassic (9x), and 20% Hadal (11x); a Perfect Catch has a 10% chance to apply Hadal. During the minigame, 15–35 harpoons target random spots at the start and every 5 seconds; each harpoon that hits while the fish is inside the bar adds 1% progress, and 15 hits multiply final weight by 1.7x.",
+      "passive_status": "documented",
+      "source_url": "https://fisch.wiki/wiki/halibut-harpoon/",
+      "source_note": "Stats and rod-mode passive summary from the Fisch Wiki; bait-dependent effects and harpoon-gun mode are not represented by the catch-bar simulator.",
+      "wiki_description": "A rod and harpoon hybrid with mutation, weight, and harpoon volley effects.",
+      "passive_source_url": "https://fisch.wiki/wiki/halibut-harpoon/"
     }
   ]
 }

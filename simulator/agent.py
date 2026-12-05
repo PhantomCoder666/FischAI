@@ -26,12 +26,15 @@ class QLearningAgent:
     def state(obs: dict[str, float | bool | str]) -> str:
         error = float(obs["fish_position"]) - float(obs["bar_position"])
         relative_velocity = float(obs["fish_velocity"]) - float(obs["bar_velocity"])
-        return ",".join((
+        parts = [
             str(max(-10, min(10, round(error / 0.05)))),
             str(max(-5, min(5, round(relative_velocity / 0.01)))),
             str(round(float(obs["bar_width"]), 1)),
             str(min(9, int(float(obs["catch_progress"]) * 10))),
-        ))
+        ]
+        if "passive_charge" in obs:
+            parts.append(str(min(10, int(float(obs["passive_charge"]) * 10))))
+        return ",".join(parts)
 
     def act(self, obs: dict[str, float | bool | str], epsilon: float = 0.0) -> int:
         state = self.state(obs)

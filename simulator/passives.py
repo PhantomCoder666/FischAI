@@ -27,7 +27,8 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
                                "weight_multiplier": 1.0, "bonus_cash_chance": 0.0,
                                "bonus_cash_fraction": 0.0, "instant_fill_chance": 0.0,
                                "forced_progress": None, "tree_bonus": None, "after_perfect": [],
-                               "perfect_luck_stack": None, "luck_multiplier": 1.0, "active_after_catches": None, "notes": []}
+                               "perfect_luck_stack": None, "luck_multiplier": 1.0, "active_after_catches": None,
+                               "day_night_progress": {}, "day_night_weight": {}, "ignores_time_preference": False, "notes": []}
 
     # Compact wiki notation, e.g. "Solar 25%x5.3" or "Kaito's Blessing 25%x2.8".
     mutation_pattern = re.compile(
@@ -107,19 +108,107 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
         effects["progress_speed"] = 0.20
     if name.casefold() == "frog rod":
         effects["perfect_luck_stack"] = {"perfect_bonus": 0.5, "max_stacks": 3, "duration_seconds": 120}
+    if name.casefold() == "nocturnal rod":
+        effects["ignores_time_preference"] = True
+    if name.casefold() == "halibut harpoon":
+        effects["weight_multiplier"] = 1.20
+        effects["mutations"] = [
+            {"name": "Bathyal", "chance": 0.20, "multiplier": 7.0},
+            {"name": "Thalassic", "chance": 0.20, "multiplier": 9.0},
+            {"name": "Hadal", "chance": 0.20, "multiplier": 11.0},
+        ]
+        effects["after_perfect"] = [{"name": "Hadal", "chance": 0.10, "multiplier": 11.0, "replace": True}]
+        effects["harpoon_volley"] = {"count_min": 15, "count_max": 35, "interval": 5.0,
+                                     "hit_progress": 0.01, "weight_threshold": 15, "weight_multiplier": 1.7}
+    if name.casefold() == "blazebringer rod":
+        effects["blaze_stages"] = {
+            "stage1": {"perfects": 4, "duration": 120, "luck": 10,
+                       "mutations": [{"name": "Ember", "chance": 0.20, "multiplier": 3.0},
+                                     {"name": "Cracked", "chance": 0.05, "multiplier": 4.0}]},
+            "stage2": {"perfects": 8, "duration": 180, "luck": 25,
+                       "mutations": [{"name": "Ember", "chance": 0.35, "multiplier": 3.0},
+                                     {"name": "Cracked", "chance": 0.10, "multiplier": 4.0},
+                                     {"name": "Emberflame", "chance": 0.05, "multiplier": 5.0}]},
+        }
+    if name.casefold() == "leviathan's fang rod":
+        effects["movement_stab"] = {"chance": 0.25, "amount": 0.06, "stun_duration": 0.4}
+        effects["notes"].append("Stab cadence is approximated from the wiki's cited No-Life/Trident comparison.")
+        effects["notes"].append("Scylla-only resilience bonus is not applied without a target-fish model.")
+    if name.casefold() == "dreambreaker":
+        effects["mutations"] = [{"name": "Distraught", "chance": 0.25, "multiplier": 8.5}]
+        effects["day_night_progress"] = {"day": 0.15, "night": -0.15}
+        effects["day_night_weight"] = {"day": 0.5, "night": 1.5}
+        effects["mutations_night_chance"] = {"Distraught": 0.35}
+        effects["periodic_progress"].append({"interval_min": 0.25, "interval_max": 0.25,
+                                              "chance": 0.33, "amount": 0.05,
+                                              "condition": "night", "label": "Dreambreaker slash"})
+        effects["notes"].append("The progress-triggered control reversal is omitted from the one-bar model.")
+    if name.casefold() == "voyager rod":
+        effects["initial_progress"] = 0.20
+        effects["mutations"] = [{"name": "Fossilized", "chance": 0.35, "multiplier": 2.5}]
+    if name.casefold() == "apollo's sunshot":
+        effects["input_charge"] = {"hold_rate": 0.01, "day_rate": 0.005, "release_threshold": 1.0,
+                                    "release_progress": 0.09}
+        effects["notes"].append("Charge gain while holding input is approximated because the wiki does not give its base charge rate.")
+        effects["mutations"] = [{"name": "Sunlit", "chance": 1.0, "multiplier": 6.8}]
+    if name.casefold() == "bellona's waraxe":
+        effects["multi_catch"] = 2
+        effects["mutations"] = [{"name": "Bellona's Fury", "chance": 0.20, "multiplier": 7.0}]
+        effects["movement_stab"] = {"chance": 0.30, "amount": 0.10, "stun_duration": 0.35}
+    if name.casefold() == "toxinburst rod":
+        effects["progress_speed"] = 0.30
+        effects["mutations"] = [{"name": "Noxious", "chance": 0.35, "multiplier": 0.3},
+                                {"name": "Toxic", "chance": 0.15, "multiplier": 6.0}]
+        effects["periodic_progress"] = [{"interval_min": 1.0, "interval_max": 2.0,
+                                         "amount": 0.04, "label": "Poison burst", "toxin_scaled": True}]
+        effects["toxin_stacks"] = {"max": 50, "rate_per_stack": 0.025,
+                                   "fungus_min": 20.0, "fungus_max": 40.0,
+                                   "fungus_chance": 0.20, "extra_fish_min": 2, "extra_fish_max": 3}
+    if name.casefold() == "zeus's thundermaul":
+        effects["thunder_charge"] = {"seconds": 120, "perfect_cast_progress": 0.60,
+                                     "lightning_interval": 4.0, "lightning_progress": 0.03}
+        effects["notes"].append("The wiki gives no lightning-bolt progress amount; a small simulator estimate is used.")
+    if name.casefold() == "rod of the eternal king":
+        effects["mutations"] = [{"name": "Greedy", "chance": 0.60, "multiplier": 5.0}]
+        effects["royal_escort"] = {"interval": 30.0, "chance": 0.10, "luck_bonus": 150.0,
+                                   "duration": 10.0, "miss_chance": 0.15}
+    if name.casefold() == "rod of the forgotten fang":
+        effects["mutations"] = [{"name": "Tidal", "chance": 0.25, "multiplier": 7.0}]
+        effects["meg_cycle"] = {"perfects": 3, "extra_weight_min": 1.25, "extra_weight_max": 1.50}
+    if name.casefold() == "evil pitchfork":
+        effects["progress_speed"] = 0.25
+        effects["mutations"] = [{"name": "Evil", "chance": 0.20, "multiplier": 6.5}]
+        effects["movement_stab"] = {"chance": 0.25, "amount": 0.06}
+        effects["cash_swing"] = {"gain_chance": 0.50, "loss_chance": 0.30, "base_multiplier": 5.0}
+        effects["notes"].append("Stabbing chance is approximated from the wiki's Trident comparison.")
+    if name.casefold() == "anchor n' chain":
+        effects["multi_catch"] = 3
+        effects["progress_speed"] = -0.10
+        effects["notes"].append("'Several catches' is represented as three catches; the wiki does not state an exact count.")
     if name.casefold() == "daybreaker rod":
         effects["mutations"] = [{"name": "Solar", "chance": 0.25, "multiplier": 5.3}]
         effects["notes"].append("High-temperature stat doubling is not modeled.")
     if name.casefold() == "aurora rod":
         effects["mutations"] = [{"name": "Aurora", "chance": 0.15, "multiplier": 1.0}]
-    if name.casefold() == "apollo's sunshot":
-        effects["mutations"] = [{"name": "Sunlit", "chance": 1.0, "multiplier": 6.8}]
-        effects["notes"].append("Charge-meter timing is not modeled.")
     if name.casefold() == "great dreamer rod":
-        effects["mutations"] = [{"name": "Cursed Touch", "chance": 0.50, "multiplier": 1.0}]
+        effects["mutations"] = [{"name": "Cursed Touch", "chance": 0.50, "multiplier": 5.0}]
+        effects["bonus_catch_cycle"] = {"minimum": 2, "maximum": 4,
+                                        "mutation": "Cursed Touch", "chance": 0.50, "multiplier": 5.0}
     if name.casefold() == "celestial rod":
-        effects["active_after_catches"] = {"count": 15, "duration_seconds": 120, "luck_bonus": 100.0}
+        effects["active_after_catches"] = {"count": 15, "duration_seconds": 120, "luck_bonus": 100.0,
+                                           "mutation_multiplier": 4.0}
         effects["notes"].append("Celestial XP reward is not modeled; its mutation multiplier is not listed in the catalog.")
+    if name.casefold() == "lucid rod":
+        effects["mutations"] = [{"name": "Lucid", "chance": 0.20, "multiplier": 3.5}]
+        effects["conditional_mutation_chances"] = {"Lucid": {"condition": "clear", "chance": 0.30}}
+        effects["lucid_clone"] = True
+    if name.casefold() == "riptide rod":
+        effects["riptide_tide"] = {"perfect_catches": 5, "buffed_catches": 5, "luck_bonus": 30.0,
+                                    "lure_bonus": 35.0}
+        effects["notes"].append("Perfect Catch is used as the simulator's proxy for Perfect Cast.")
+    if name.casefold() == "challenger's rod":
+        effects["progress_speed"] = 0.25
+        effects["notes"].append("Chilled mutation odds are unspecified in the wiki and are not simulated.")
     if name.casefold() == "zeus rod":
         effects["mutations"] = [{"name": "Electric Shock", "chance": 0.9, "multiplier": 1.0},
                                 {"name": "Charred", "chance": 0.1, "multiplier": 1.0}]
@@ -143,6 +232,10 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
         effects["weight_multiplier"] *= 1.0 + float(larger.group(1)) / 100.0
     if weight:
         effects["weight_multiplier"] *= 1.0 + float(weight.group(1)) / 100.0
+    if name.casefold() == "halibut harpoon":
+        # The structured Halibut rule defines this base bonus once; the prose
+        # parser also finds it above, so avoid applying the same 20% twice.
+        effects["weight_multiplier"] = 1.20
     bonus = re.search(r"(\d+(?:\.\d+)?)%\s+chance\s+of\s+(?:receiving|getting)\s+(\d+(?:\.\d+)?)%\s+of\s+(?:your\s+)?fish\s+value\s+as\s+(?:a\s+)?bonus", text, re.I)
     if bonus:
         effects["bonus_cash_chance"] = float(bonus.group(1)) / 100.0
@@ -159,8 +252,23 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
         effects["stun"] = {"chance": float(stun.group(1)) / 100.0, "duration": float(stun.group(2))}
 
     # Leave unrecognized prose explicit rather than implying it was learned.
-    if re.search(r"perfect|streak|weather|daytime|night|temperature|below y|above y|catch.*crate|spawn|slash|stun|luck|xp|instant|coinfall|tree|bonus|gift|second bar|charge|timer", text, re.I):
+    if re.search(r"perfect|streak|weather|daytime|night|temperature|below y|above y|crate|bait|friend|spawn|slash|stun|luck|xp|instant|coinfall|tree|bonus|gift|second bar|charge|timer|scylla|relic|bestiary|clone|season", text, re.I):
         effects["notes"].append("Some conditional, progression, or special-event clauses need a dedicated simulator rule.")
+    has_runtime_effect = any((
+        bool(effects["mutations"]), bool(effects["progress_speed"]), bool(effects["conditional_progress_speed"]),
+        bool(effects["periodic_progress"]), effects["weight_multiplier"] != 1.0,
+        bool(effects["bonus_cash_chance"]), bool(effects["instant_fill_chance"]), bool(effects["forced_progress"]),
+        bool(effects["tree_bonus"]), bool(effects["after_perfect"]), bool(effects["perfect_luck_stack"]),
+        bool(effects["active_after_catches"]), bool(effects.get("harpoon_volley")), bool(effects.get("movement_stab")),
+        bool(effects.get("bonus_catch_cycle")), bool(effects.get("blaze_stages")), bool(effects.get("day_night_progress")),
+        bool(effects.get("conditional_mutation_chances")), bool(effects.get("fish_attraction")), bool(effects.get("stun")),
+        bool(effects.get("riptide_tide")), bool(effects.get("lucid_clone")), bool(effects.get("ignores_time_preference")),
+        bool(effects.get("initial_progress")), bool(effects.get("input_charge")), bool(effects.get("multi_catch")),
+        bool(effects.get("royal_escort")), bool(effects.get("meg_cycle")), bool(effects.get("cash_swing")),
+        bool(effects.get("toxin_stacks")), bool(effects.get("thunder_charge")),
+    ))
+    if not has_runtime_effect:
+        effects["notes"].append("No executable rule is available for this passive in the current catch-bar simulator.")
     return effects
 
 
@@ -188,6 +296,36 @@ def modeled_effect_summary(effects: dict[str, Any]) -> list[str]:
         summary.append("tree bonus value proc")
     if effects.get("after_perfect"):
         summary.append("perfect-catch mutation proc")
+    if effects.get("harpoon_volley"):
+        summary.append("harpoon volleys and weight bonus")
+    if effects.get("blaze_stages"):
+        summary.append("perfect-catch Blaze stages")
+    if effects.get("day_night_progress"):
+        summary.append("day/night modifiers")
+    if effects.get("bonus_catch_cycle"):
+        summary.append("periodic extra fish")
+    if effects.get("riptide_tide"):
+        summary.append("perfect-catch Tide meter")
+    if effects.get("lucid_clone"):
+        summary.append("Lucid duplication")
+    if effects.get("initial_progress"):
+        summary.append("starting progress beam")
+    if effects.get("input_charge"):
+        summary.append("hold/release charge meter")
+    if effects.get("multi_catch"):
+        summary.append(f"{effects['multi_catch']} simultaneous catches")
+    if effects.get("royal_escort"):
+        summary.append("timed Royal Escort buff")
+    if effects.get("meg_cycle"):
+        summary.append("perfect-catch Meg cycle")
+    if effects.get("cash_swing"):
+        summary.append("bonus/penalty cash roll")
+    if effects.get("toxin_stacks"):
+        summary.append("stacking toxin/fungus mechanics")
+    if effects.get("thunder_charge"):
+        summary.append("Thundermaul charge/lightning")
+    if effects.get("ignores_time_preference"):
+        summary.append("time-preference luck penalty removed")
     if effects.get("perfect_luck_stack"):
         summary.append("perfect-catch luck stacks")
     if effects.get("fish_attraction"):
