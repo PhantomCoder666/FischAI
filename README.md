@@ -10,7 +10,7 @@ Launch the live dashboard in one terminal, then open the shown local URL in your
 python main.py dashboard
 ```
 
-Choose a rod curriculum (mixed rods or one catalog rod), set episode count and learning parameters, then press **Start training**. The dashboard shows rolling catch rate and reward, explored states, the current episode, and a live learning curve. **Stop** saves the partial policy. Training also checkpoints periodically to `models/fishing_agent.json`. Stop the dashboard with Ctrl+C.
+Choose a rod and press **Train selected** to train that rod, or press **Full train** to process every catalog rod one by one in index order. The episode field is episodes per rod for a full run, so total episodes equal that value times the number of catalog rods. One learned policy carries across rod changes. The dashboard shows overall and per-rod progress, rolling catch rate and reward, explored states, and a live learning curve. **Stop** saves the partial policy. Training also checkpoints periodically to `models/fishing_agent.json`. Stop the dashboard with Ctrl+C.
 
 You can train from the command line too:
 
