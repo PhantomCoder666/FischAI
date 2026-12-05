@@ -1,0 +1,25 @@
+# FischAI headless simulator
+
+A small local environment for experimenting with fishing policies without connecting to Roblox. The current environment is a toy catch-bar task, not an exact recreation of Fisch's private game mechanics.
+
+## AI and training
+
+```powershell
+python main.py train --episodes 10000 --mixed-rods
+python main.py evaluate --rod "Heaven's Rod" --episodes 100
+python main.py play --rod "Heaven's Rod"
+python main.py recommend rare
+python main.py recommend difficult
+```
+
+`train` uses tabular Q-learning with five steering actions. It saves a reusable policy to `models/fishing_agent.json`. Training can use one rod (`--rod "Heaven's Rod"`) or randomize rods from the full catalog (`--mixed-rods`); the mixed run trains on the simulator's catch-bar task, not on the wiki text itself. Tune training length, seed, and learning parameters with `--episodes`, `--seed`, `--alpha`, and `--gamma`.
+
+`evaluate` reports catch rate and average steps on deterministic seeds. `play` runs one episode with the saved policy. `recommend` selects a rod using simple simulator profiles (`rare` prioritizes luck; `difficult` prioritizes control and resilience) or accepts an exact catalog rod name. These recommendations currently use rod stats only; they do not infer species-specific bait, location, weather, or apply passives as game mechanics. Rod passive descriptions and citations remain available in the catalog.
+
+`FishingEnvironment` can be stepped directly with any action in `[-1, 1]`; each observation includes fish/bar position and velocity, bar width, catch progress, and terminal status. A seed makes episodes reproducible.
+
+## Rod catalog status
+
+`simulator/rods.json` contains all 142 rod entries on the selected [Fisch Wiki rods index](https://rowikis.com/fisch/rods/). Each record includes the wiki page's rod stats, a passive description, and separate source links for stats and passive details. `passive_status` is `documented`, `none` (the wiki lists no passive), or `partial` (the wiki page is incomplete).
+
+The catalog currently has 130 documented passive entries, 11 rods listed without a passive, and one partial entry: Bloomspire, whose passive changes with its upgrade variant and whose wiki page is a stub. A few passive details use linked secondary guides where a rod page omits the mechanics. The [Fisch Wiki Fandom passive category](https://fisch.fandom.com/wiki/Category:Fishing_Rods_with_passives) is included as a cross-reference; its coverage differs from the 142-entry index. Wiki pages can change, so refresh source details before treating this as current game data.
