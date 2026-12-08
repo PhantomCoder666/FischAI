@@ -70,6 +70,9 @@ class FishingSim:
         self.falling_objects = []
         self.passive_hits = 0
         self.passive_weight_multiplier = 1.0
+        self.passive_bonus_catch = False
+        self.passive_sparkling_bonus = 0.0
+        self.stellar_status_steps = 0
         self.next_falling_event = 0.0
         falling = self.effects.get("falling_collectibles")
         if falling:
@@ -133,6 +136,13 @@ class FishingSim:
         self.passive_event = passive.get("event")
         self.passive_status = passive.get("status", "")
         self.progress = float(np.clip(self.progress + float(passive.get("progress", 0.0)), 0, 1))
+        if passive.get("extra_catch"):
+            self.passive_bonus_catch = True
+        if passive.get("sparkling_bonus"):
+            self.passive_sparkling_bonus = max(self.passive_sparkling_bonus, float(passive["sparkling_bonus"]))
+        if passive.get("stellar_status_seconds"):
+            self.stellar_status_steps = max(
+                self.stellar_status_steps, round(float(passive["stellar_status_seconds"]) * 60))
         if passive.get("mutation"):
             self.catch_mutation = passive["mutation"]
         if passive.get("stun_seconds", 0) > 0:
@@ -255,6 +265,15 @@ class FishingSim:
         if self.rod.name.casefold() == "record breaker":
             cv2.putText(frame, f"Flowstate energy: {self.passive_engine.energy}/7",
                         (690, 425), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (180, 220, 255), 1)
+        if self.rod.name.casefold() == "stellarwave melody":
+            cv2.putText(frame, f"Zodiac signs: {self.passive_engine.zodiac_signs}/12",
+                        (690, 455), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (190, 210, 255), 1)
+        if self.passive_bonus_catch:
+            cv2.putText(frame, "BONUS CATCH EARNED", (690, 485),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.43, (190, 220, 255), 1)
+        if self.passive_sparkling_bonus:
+            cv2.putText(frame, f"Sparkling bonus: +{self.passive_sparkling_bonus:.0%}",
+                        (690, 510), cv2.FONT_HERSHEY_SIMPLEX, 0.43, (190, 220, 255), 1)
 
         # Progress meter.
         px, py, pw, ph = 650, 155, 34, 300
