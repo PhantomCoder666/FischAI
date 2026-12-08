@@ -23,6 +23,19 @@ class PassiveEngineTests(unittest.TestCase):
         self.assertGreater(final["progress"], 0)
         self.assertIsNone(final["event"])
 
+    def test_missed_oppressor_parry_applies_and_expires_penalty(self):
+        engine = PassiveEngine("Oppressor", random.Random(8))
+        prompt = engine.tick(20, 0.5)
+        expires = prompt["event"]["expires"]
+        missed = engine.tick(expires, 0.5)
+        self.assertAlmostEqual(missed["progress_multiplier"], 0.88)
+        self.assertAlmostEqual(missed["control_multiplier"], 0.85)
+        active = engine.tick(expires + 1.0, 0.5)
+        self.assertAlmostEqual(active["progress_multiplier"], 0.88)
+        cleared = engine.tick(expires + 2.1, 0.5)
+        self.assertAlmostEqual(cleared["progress_multiplier"], 1.0)
+        self.assertAlmostEqual(cleared["control_multiplier"], 1.0)
+
     def test_black_fairy_judgement_rewards_progress(self):
         engine = PassiveEngine("Black Fairy", random.Random(5))
         first = engine.tick(10, 0.5)
