@@ -160,6 +160,8 @@ class PassiveEngine:
                         self.locked_until = elapsed + 30
                         self.energy = 0
                         result["status"] += " — LOCKED IN!"
+                    self.event = None
+                    self.next_event = self._delay(elapsed)
                 elif kind == "parry":
                     if event["stage"] == 1:
                         event["stage"] = 2
