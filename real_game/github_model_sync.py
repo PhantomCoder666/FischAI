@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import urllib.error
 import urllib.request
@@ -105,8 +106,9 @@ def _merge_payloads(local: dict | None, remote: dict | None) -> dict | None:
         samples = source.get("samples", [])
         targets = source.get("targets", [])
         for vector, target in zip(samples, targets):
-            signature = (int(target), hash(json.dumps(vector, separators=(",", ":"))))
-            combined[str(signature)] = (vector, int(target))
+            raw = json.dumps(vector, separators=(",", ":")).encode("utf-8")
+            signature = hashlib.sha256(raw + bytes([int(target)])).hexdigest()
+            combined[signature] = (vector, int(target))
     entries = list(combined.values())[-300:]
     if not entries:
         return local
@@ -145,6 +147,8 @@ def sync_model(model_path: Path, *, prompt: bool = False) -> str:
         return "WAITING FOR FIRST TRAINING"
     model_path.parent.mkdir(parents=True, exist_ok=True)
     model_path.write_text(json.dumps(merged), encoding="utf-8")
+    if remote and merged == remote:
+        return f"GITHUB SYNCED ({merged['sample_count']} EXAMPLES)"
     encoded = base64.b64encode(json.dumps(merged, separators=(",", ":")).encode("utf-8")).decode("ascii")
     payload = {
         "message": "Sync FischAI learned video model",
