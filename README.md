@@ -109,3 +109,32 @@ The model is saved to `models/vision_fishing_agent.json`. Increase difficulty wi
 ## Rod catalog
 
 `simulator/rods.json` contains the project's rod reference data and source links. Game balance and wiki details can change, so verify them in-game before relying on them.
+
+
+## Passive Engine 2.0 (new)
+
+The visual simulator now has an event-driven passive engine with visible timed
+prompts and a dedicated **F** special-action key:
+
+- **Record Breaker**: rhythm-check prompts, timing/alignment hits, Flowstate
+  energy, and a temporary Locked In state at the energy threshold.
+- **Oppressor**: two-stage projectile parry prompts; missing a parry applies a
+  temporary control/progress penalty.
+- **Black Fairy**: Soul Judgement prompts; a successful aligned action grants
+  a large progress burst and a chance for Purgatorial.
+
+Choose one with the normal rod command, for example:
+
+```powershell
+python -m real_game.simulator play --rod "Record Breaker"
+python -m real_game.simulator play --rod "Oppressor"
+python -m real_game.simulator play --rod "Black Fairy"
+```
+
+During the fishing phase, move the catch bar to the pink horizontal target and
+press **F** while the event is active. Event timings and some rewards are
+approximations for this original local simulator. The current engine does not
+yet model every mastery bonus, mutation table, slash/ghost effect, soul-orb
+cash reward, or cross-catch streak mechanic. Unit tests are in
+`tests/test_passive_engine.py`; they have been added but not executed in this
+environment.
