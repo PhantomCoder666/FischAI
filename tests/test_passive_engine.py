@@ -38,10 +38,16 @@ class PassiveEngineTests(unittest.TestCase):
             "Great Dreamer Rod", "Kraken Rod", "Apollo's Sunshot",
             "Ancient Idol Rod", "Celestial Rod", "Duskwire", "Scalding Hook",
         }
-        self.assertTrue(expected.issubset({name.title() for name in RULES} |
-                                         {name for name in RULES}))
+        self.assertTrue({name.casefold() for name in expected}.issubset(set(RULES)))
 
-    def test_stellarwave_emits_zodiac_sign_events(self):\n        engine = PassiveEngine("Stellarwave Melody", random.Random(4))\n        first = engine.tick(2, 0.5)\n        self.assertEqual(first["event"]["kind"], "zodiac")\n        hit = engine.tick(2.1, first["event"]["target"], special=True)\n        self.assertAlmostEqual(hit["progress"], 0.03)\n\n    def test_unlisted_rods_have_no_special_event(self):
+    def test_stellarwave_emits_zodiac_sign_events(self):
+        engine = PassiveEngine("Stellarwave Melody", random.Random(4))
+        first = engine.tick(2, 0.5)
+        self.assertEqual(first["event"]["kind"], "zodiac")
+        hit = engine.tick(2.1, first["event"]["target"], special=True)
+        self.assertAlmostEqual(hit["progress"], 0.03)
+
+    def test_unlisted_rods_have_no_special_event(self):
         engine = PassiveEngine("Flimsy Rod", random.Random(9))
         self.assertIsNone(engine.tick(100, 0.5)["event"])
 
