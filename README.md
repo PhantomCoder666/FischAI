@@ -240,3 +240,8 @@ Open port **8765** from the Ports panel in Codespaces. You can also run the test
 ## Windows desktop app
 
 A packaged Windows build is produced by GitHub Actions. See [BUILD_WINDOWS.md](BUILD_WINDOWS.md) for download instructions. The build bundles Python and the runtime dependencies, so the target Windows PC does not need Python installed. The current app launches the experimental visible-screen preview only; it is not a trained Fisch detector and does not send gameplay input.
+
+
+### Live Learning 1.0
+
+The packaged Windows app now launches a supervised live-learning recorder. Select the visible Fisch UI rectangle, then label screenshots with **1 = HOLD**, **2 = TAP**, and **3 = RELEASE**. FischAI stores labelled examples and retrains its lightweight k-NN model once at least two label types are present. Data stays in the user's local application-data folder; see [BUILD_WINDOWS.md](BUILD_WINDOWS.md) for full instructions and limitations. Labels are user-provided and the current model is experimental; no gameplay input is sent.
