@@ -32,6 +32,7 @@ class FishingSim:
         self.effects = self.rod.passive_effects or effects_for_rod(
             self.rod.name, self.rod.passive, self.rod.passive_status)
         self.control = float(np.clip(0.22 + self.rod.control * 0.5, 0.08, 0.48))
+        self.current_control = self.control
         self.resilience = float(np.clip(0.5 + self.rod.resilience / 200.0, 0.0, 1.0))
         # Catalog lure speed is a percentage; lower values lengthen the bite wait.
         self.lure_speed = (max(0.05, min(1.5, self.rod.lure_speed / 100.0))
@@ -96,7 +97,8 @@ class FishingSim:
         target_accel = -0.0032 if action == 1 else 0.0022
         damping = 0.78 + self.resilience * 0.16
         self.bar_v = damping * self.bar_v + target_accel
-        self.bar_y = float(np.clip(self.bar_y + self.bar_v, self.control / 2, 1 - self.control / 2))
+        self.current_control = float(np.clip(self.control * getattr(self, "passive_control_multiplier", 1.0), 0.04, 0.6))
+        self.bar_y = float(np.clip(self.bar_y + self.bar_v, self.current_control / 2, 1 - self.current_control / 2))
 
         # Spawn and animate visible rod-passive projectiles/collectibles.
         elapsed = self.steps / 60.0
@@ -115,7 +117,7 @@ class FishingSim:
                 float(falling.get("interval_max", falling.get("interval", 1.0))))
         for obj in self.falling_objects:
             obj["y"] += obj["speed"]
-            if not obj["hit"] and abs(obj["y"] - self.bar_y) <= self.control / 2:
+            if not obj["hit"] and abs(obj["y"] - self.bar_y) <= self.current_control / 2:
                 obj["hit"] = True
                 self.passive_hits += 1
                 self.progress = min(1.0, self.progress + float(falling.get("hit_progress", 0.0)))
@@ -147,7 +149,7 @@ class FishingSim:
             self.fish_y = float(np.clip(self.fish_y, 0.035, 0.965))
             self.fish_v *= -0.85
 
-        inside = abs(self.fish_y - self.bar_y) <= self.control / 2 + 0.018
+        inside = abs(self.fish_y - self.bar_y) <= self.current_control / 2 + 0.018
         self.last_inside = inside
         speed = (1.0 + float(self.effects.get("progress_speed", 0.0))) * getattr(self, "passive_progress_multiplier", 1.0)
         gain = (0.0065 if inside else -0.0045) * self.difficulty**0.15 * speed
@@ -205,7 +207,7 @@ class FishingSim:
         # Control zone (cyan) and fish marker (yellow) are intentionally
         # high-contrast so the OpenCV detector can locate them.
         track_h = bottom - top - 14
-        bar_h = int(track_h * self.control)
+        bar_h = int(track_h * self.current_control)
         bar_center = top + 7 + int(self.bar_y * track_h)
         bar_top = max(top + 7, min(bottom - 7 - bar_h, bar_center - bar_h // 2))
         cv2.rectangle(frame, (left + 18, bar_top), (right - 18, bar_top + bar_h), (255, 220, 40), -1)
@@ -257,7 +259,7 @@ class FishingSim:
                     cv2.FONT_HERSHEY_SIMPLEX, 0.65, (230, 238, 245), 2)
         cv2.putText(frame, f"Difficulty {self.difficulty:.1f}x", (720, 225),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.55, (190, 205, 220), 1)
-        cv2.putText(frame, f"Control {self.control:.2f}", (720, 260),
+        cv2.putText(frame, f"Control {self.current_control:.2f}", (720, 260),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.55, (190, 205, 220), 1)
         if hint:
             cv2.putText(frame, hint, (36, 550), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
