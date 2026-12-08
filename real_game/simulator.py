@@ -263,6 +263,7 @@ def play(model_path: Path | None, difficulty: float, human: bool, lure_speed: fl
         model, _ = VisionQLearner.load(model_path)
     env = FishingSim(difficulty=difficulty, lure_speed=lure_speed)
     held = False
+    ai_enter_cooldown = 0
     result_text = ""
     window = "FischAI - OpenCV fishing simulator"
     cv2.namedWindow(window)
@@ -287,10 +288,17 @@ def play(model_path: Path | None, difficulty: float, human: bool, lure_speed: fl
                 result_text = "New round!"
             continue
         pixels = detect_screen(frame)
+        if ai_enter_cooldown > 0:
+            ai_enter_cooldown -= 1
         if env.phase == "SHAKE":
-            # The AI recognises the visible prompt and presses Enter once per frame.
-            # Human mode requires an actual Enter key press.
-            enter = (key in (10, 13)) if human else pixels["shake_prompt"] > 0.5
+            # Human mode requires a fresh Enter key press. The AI uses a short
+            # cooldown so each detected prompt produces a distinct press.
+            if human:
+                enter = key in (10, 13)
+            else:
+                enter = pixels["shake_prompt"] > 0.5 and ai_enter_cooldown == 0
+                if enter:
+                    ai_enter_cooldown = 10
         else:
             enter = False
         if human:
