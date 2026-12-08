@@ -71,6 +71,12 @@ class FishingEnvironment:
         self.inside_steps = 0
         self.forced_progress_level = 0.0
         self.stun_steps = 0
+        self.toxic_spire_active = False
+        toxic_spire = self.effects.get("toxic_spire")
+        if toxic_spire and self.rng.random() < float(toxic_spire["toxic_chance"]):
+            self.toxic_spire_active = True
+            self.stun_steps = self.max_steps
+            self.passive_events.append("Toxic Spire: Toxic fish paralyzed")
         self.harpoon_hits = 0
         self.next_harpoon_volley = 0.0
         self.passive_charge = 0.0
@@ -151,13 +157,16 @@ class FishingEnvironment:
             if (condition == "night" and not self.is_day) or (condition == "daytime" and self.is_day) or (
                     "rainbow" in condition and self.weather == "rainbow"):
                 speed += float(conditional["amount"])
+        if self.toxic_spire_active:
+            speed += float(self.effects["toxic_spire"]["progress_speed_bonus"])
         forced = self.effects.get("forced_progress")
         if forced:
             ramp = float(forced["ramp_per_second"]) * self.STEP_SECONDS
             self.forced_progress_level = min(float(forced["cap"]), self.forced_progress_level + ramp) if inside else max(0.0, self.forced_progress_level - ramp)
         delta = (0.012 if inside else -0.008) * speed
         passive_gain = self._passive_progress()
-        forced_gain = self.forced_progress_level * self.STEP_SECONDS
+        forced_gain = (self.forced_progress_level * self.STEP_SECONDS
+                       * float(self.effects.get("forced_progress_multiplier", 1.0)))
         self.catch_progress = max(0.0, min(1.0, self.catch_progress + delta + passive_gain + forced_gain))
         reward = delta + passive_gain + forced_gain
         self.catch_completed = self.catch_progress >= 1
@@ -271,6 +280,12 @@ class FishingEnvironment:
         if time_mismatch and not self.effects.get("ignores_time_preference", False):
             luck -= 50.0
         dynamic_mutations = list(self.effects.get("mutations", []))
+        toxic_spire = self.effects.get("toxic_spire")
+        if toxic_spire:
+            # Toxic is pre-rolled at the start of this catch so its paralysis
+            # can affect the minigame, rather than being assigned after it ends.
+            dynamic_mutations = [m for m in dynamic_mutations
+                                 if m["name"].casefold() != str(toxic_spire["mutation"]).casefold()]
         blaze = self.effects.get("blaze_stages")
         blaze_stage = int(self.passive_session.get("blaze_stage", 0)) if blaze else 0
         blaze_remaining = float(self.passive_session.get("blaze_seconds", 0.0)) if blaze else 0.0
@@ -366,6 +381,10 @@ class FishingEnvironment:
                 self.catch_mutations.append(mutation["name"])
                 value *= mutation["multiplier"]
                 break
+        if toxic_spire and self.toxic_spire_active:
+            self.catch_mutations.append(str(toxic_spire["mutation"]))
+            value *= float(toxic_spire["mutation_multiplier"])
+            self.passive_events.append("Toxic Spire: Toxic mutation secured")
         if active_buff and buff_active:
             self.catch_mutations.append("Celestial")
             value *= float(active_buff.get("mutation_multiplier", 1.0))
