@@ -48,6 +48,9 @@ class FishingSim:
     def reset(self):
         self.fish_y = self.rng.uniform(0.25, 0.75)
         self.fish_v = self.rng.uniform(-0.012, 0.012) * self.difficulty
+        self.is_day = self.rng.random() < 0.5
+        self.weather = self.rng.choice(("clear", "rain", "windy", "rainbow", "aurora"))
+        self.fish_stun_steps = 0
         self.bar_y = 0.5
         self.bar_v = 0.0
         self.progress = float(np.clip(self.effects.get("initial_progress", 0.18), 0.0, 1.0))
@@ -62,6 +65,7 @@ class FishingSim:
             for i, item in enumerate(self.effects.get("periodic_progress", []))
         }
         self.catch_mutation = ""
+        self.catch_weight = 0.0
         self.passive_engine.start_round()
         self.passive_event = None
         self.passive_status = ""
@@ -69,6 +73,9 @@ class FishingSim:
         self.falling_objects = []
         self.passive_hits = 0
         self.passive_weight_multiplier = 1.0
+        self.passive_bonus_catch = False
+        self.passive_sparkling_bonus = 0.0
+        self.stellar_status_steps = 0
         self.next_falling_event = 0.0
         falling = self.effects.get("falling_collectibles")
         if falling:
@@ -93,6 +100,9 @@ class FishingSim:
                 if self.shakes_done >= self.shakes_required:
                     self.phase = "FISHING"
             return self.observe_pixels(), 0.0, False
+        if self.stellar_status_steps > 0:
+            self.stellar_status_steps -= 1
+
         # Holding moves the control zone upward; releasing lets it drift down.
         target_accel = -0.0032 if action == 1 else 0.0022
         damping = 0.78 + self.resilience * 0.16
@@ -128,49 +138,107 @@ class FishingSim:
             if self.passive_hits >= int(falling["weight_threshold"]):
                 self.passive_weight_multiplier = float(falling.get("weight_multiplier", 1.0))
 
-        passive = self.passive_engine.tick(elapsed, self.bar_y, special=special)
+        passive = self.passive_engine.tick(
+            elapsed, self.bar_y, special=special,
+            conditions={"night": not self.is_day, "day": self.is_day,
+                        "rainbow": self.weather == "rainbow"},
+        )
         self.passive_event = passive.get("event")
         self.passive_status = passive.get("status", "")
         self.progress = float(np.clip(self.progress + float(passive.get("progress", 0.0)), 0, 1))
+        if passive.get("extra_catch"):
+            self.passive_bonus_catch = True
+        if passive.get("sparkling_bonus"):
+            self.passive_sparkling_bonus = max(self.passive_sparkling_bonus, float(passive["sparkling_bonus"]))
+        if passive.get("stellar_status_seconds"):
+            self.stellar_status_steps = max(
+                self.stellar_status_steps, round(float(passive["stellar_status_seconds"]) * 60))
         if passive.get("mutation"):
             self.catch_mutation = passive["mutation"]
         if passive.get("stun_seconds", 0) > 0:
-            self.fish_v = 0.0
+            stun_steps = max(1, round(float(passive["stun_seconds"]) * 60))
+            self.fish_stun_steps = max(self.fish_stun_steps, stun_steps)
         self.passive_progress_multiplier = float(passive.get("progress_multiplier", 1.0))
         self.passive_control_multiplier = float(passive.get("control_multiplier", 1.0))
 
-        # Fish has momentum, occasional direction changes, and difficulty-scaled bursts.
-        if self.rng.random() < 0.035 * self.difficulty:
-            self.fish_v += self.rng.uniform(-0.025, 0.025) * self.difficulty
-        self.fish_v += self.rng.uniform(-0.0018, 0.0018) * self.difficulty
-        self.fish_v = float(np.clip(self.fish_v, -0.045 * self.difficulty, 0.045 * self.difficulty))
-        self.fish_y += self.fish_v
+        # Stuns last for their configured duration instead of a single frame.
+        if self.fish_stun_steps > 0:
+            self.fish_stun_steps -= 1
+            self.fish_v = 0.0
+        else:
+            # Fish has momentum, occasional direction changes, and difficulty-scaled bursts.
+            if self.rng.random() < 0.035 * self.difficulty:
+                self.fish_v += self.rng.uniform(-0.025, 0.025) * self.difficulty
+            self.fish_v += self.rng.uniform(-0.0018, 0.0018) * self.difficulty
+            self.fish_v = float(np.clip(self.fish_v, -0.045 * self.difficulty, 0.045 * self.difficulty))
+            self.fish_y += self.fish_v
         if self.fish_y < 0.035 or self.fish_y > 0.965:
             self.fish_y = float(np.clip(self.fish_y, 0.035, 0.965))
             self.fish_v *= -0.85
 
         inside = abs(self.fish_y - self.bar_y) <= self.current_control / 2 + 0.018
         self.last_inside = inside
-        speed = (1.0 + float(self.effects.get("progress_speed", 0.0))) * getattr(self, "passive_progress_multiplier", 1.0)
+        speed = 1.0 + float(self.effects.get("progress_speed", 0.0))
+        speed += float(self.effects.get("day_night_progress", {}).get("day" if self.is_day else "night", 0.0))
+        for conditional in self.effects.get("conditional_progress_speed", []):
+            condition = str(conditional["condition"])
+            if (condition == "night" and not self.is_day) or (condition == "daytime" and self.is_day) or (
+                    "rainbow" in condition and self.weather == "rainbow"):
+                speed += float(conditional["amount"])
+        speed *= getattr(self, "passive_progress_multiplier", 1.0)
         gain = (0.0065 if inside else -0.0045) * self.difficulty**0.15 * speed
-        for i, item in enumerate(self.effects.get("periodic_progress", [])):
-            if elapsed >= self.next_passive_ticks[i]:
-                if self.rng.random() <= float(item.get("chance", 1.0)):
-                    gain += float(item["amount"])
-                self.next_passive_ticks[i] += self.rng.uniform(item["interval_min"], item["interval_max"])
-        instant_chance = float(self.effects.get("instant_fill_chance", 0.0))
-        if instant_chance and self.rng.random() < instant_chance:
-            gain += 1.0
+        # The event engine owns timed auto procs for rods in its registry.
+        # Do not also run catalogue periodic/instant rules for those same rods.
+        engine_managed_auto = bool((self.passive_engine.config or {}).get("auto"))
+        if not engine_managed_auto:
+            for i, item in enumerate(self.effects.get("periodic_progress", [])):
+                condition = item.get("condition")
+                if condition == "night" and self.is_day:
+                    continue
+                if condition == "daytime" and not self.is_day:
+                    continue
+                if condition and "rainbow" in str(condition) and self.weather != "rainbow":
+                    continue
+                if elapsed >= self.next_passive_ticks[i]:
+                    if self.rng.random() <= float(item.get("chance", 1.0)):
+                        gain += float(item["amount"])
+                    self.next_passive_ticks[i] += self.rng.uniform(item["interval_min"], item["interval_max"])
+            instant_chance = float(self.effects.get("instant_fill_chance", 0.0))
+            if instant_chance and self.rng.random() < instant_chance:
+                gain += 1.0
         self.progress = float(np.clip(self.progress + gain, 0, 1))
         self.steps += 1
         self.caught = self.progress >= 1.0
         if self.caught:
-            for mutation in self.effects.get("mutations", []):
-                if self.rng.random() < float(mutation["chance"]):
-                    self.catch_mutation = mutation["name"]
-                    break
+            # A named mutation awarded by an event (e.g. Purgatorial) takes
+            # priority over the rod's ordinary end-of-catch mutation roll.
+            if not self.catch_mutation:
+                for mutation in self.effects.get("mutations", []):
+                    chance = float(mutation["chance"])
+                    mutation_name = str(mutation["name"])
+                    conditional = self.effects.get("conditional_mutation_chances", {}).get(mutation_name)
+                    if conditional:
+                        condition = conditional["condition"]
+                        if (condition == "windy" and self.weather == "windy") or (
+                                condition == "clear" and self.weather == "clear"):
+                            chance = float(conditional["chance"])
+                    if mutation_name.casefold() == "solar" and self.rod.name.casefold() == "daybreaker rod" and self.is_day:
+                        chance = 0.50
+                    if mutation_name.casefold() == "aurora" and self.rod.name.casefold() == "aurora rod" and self.weather == "aurora":
+                        chance = 0.30
+                    if mutation_name.casefold() == "distraught" and not self.is_day:
+                        chance = float(self.effects.get("mutations_night_chance", {}).get("Distraught", chance))
+                    if self.rng.random() < chance:
+                        self.catch_mutation = mutation_name
+                        break
+            self.catch_weight = (
+                self.rng.uniform(1.0, 100.0)
+                * float(self.effects.get("weight_multiplier", 1.0))
+                * self.passive_weight_multiplier
+            )
         self.done = self.caught or self.progress <= 0.0 or self.steps >= 1800
-        reward = (0.008 if inside else -0.006) + (1.0 if self.caught else 0.0)
+        reward = ((0.008 if inside else -0.006) + (1.0 if self.caught else 0.0)
+                  + (1.0 if self.caught and self.passive_bonus_catch else 0.0))
         return self.observe_pixels(), reward, self.done
 
     def render(self, title: str = "FischAI Training Simulator", hint: str = "") -> np.ndarray:
@@ -248,6 +316,18 @@ class FishingSim:
         if self.rod.name.casefold() == "record breaker":
             cv2.putText(frame, f"Flowstate energy: {self.passive_engine.energy}/7",
                         (690, 425), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (180, 220, 255), 1)
+        if self.rod.name.casefold() == "stellarwave melody":
+            cv2.putText(frame, f"Zodiac signs: {self.passive_engine.zodiac_signs}/12",
+                        (690, 455), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (190, 210, 255), 1)
+        if self.passive_bonus_catch:
+            cv2.putText(frame, "BONUS CATCH EARNED", (690, 485),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.43, (190, 220, 255), 1)
+        if self.passive_sparkling_bonus:
+            cv2.putText(frame, f"Sparkling bonus: +{self.passive_sparkling_bonus:.0%}",
+                        (690, 510), cv2.FONT_HERSHEY_SIMPLEX, 0.43, (190, 220, 255), 1)
+        if self.stellar_status_steps > 0:
+            cv2.putText(frame, f"Stellar Status: {self.stellar_status_steps / 60:.0f}s",
+                        (690, 535), cv2.FONT_HERSHEY_SIMPLEX, 0.43, (190, 220, 255), 1)
 
         # Progress meter.
         px, py, pw, ph = 650, 155, 34, 300
@@ -269,7 +349,9 @@ class FishingSim:
             if self.catch_mutation:
                 msg += f" - {self.catch_mutation}"
             if self.passive_weight_multiplier > 1.0:
-                msg += f" | weight x{self.passive_weight_multiplier:.2f}"
+                msg += f" | harpoon weight x{self.passive_weight_multiplier:.2f}"
+            if self.caught and self.catch_weight > 0:
+                msg += f" | simulated weight {self.catch_weight:.1f}"
             cv2.putText(frame, msg, (270, 525), cv2.FONT_HERSHEY_DUPLEX, 0.8,
                         (80, 230, 140) if self.caught else (80, 100, 245), 2)
         return frame
@@ -309,8 +391,8 @@ def detect_screen(frame: np.ndarray) -> dict[str, float]:
     shake_prompt = float(np.count_nonzero(shake_pixels) > 100)
     result = {
         "shake_prompt": shake_prompt,
-        "bar_y": float(np.clip(((bar_y or span / 2) - 7) / span, 0, 1)),
-        "fish_y": float(np.clip(((fish_y or span / 2) - 7) / span, 0, 1)),
+        "bar_y": float(np.clip(((bar_y if bar_y is not None else span / 2) - 7) / span, 0, 1)),
+        "fish_y": float(np.clip(((fish_y if fish_y is not None else span / 2) - 7) / span, 0, 1)),
         "bar_found": float(bar_y is not None),
         "fish_found": float(fish_y is not None),
         "progress": 0.0,
@@ -326,7 +408,10 @@ def detect_screen(frame: np.ndarray) -> dict[str, float]:
 def state_key(obs: dict[str, float]) -> str:
     error = int(np.clip(round((obs["fish_y"] - obs["bar_y"]) * 12), -12, 12))
     progress = min(9, int(obs["progress"] * 10))
-    return f"{error},{progress}"
+    bar_missing = int(float(obs.get("bar_found", 1.0)) < 0.5)
+    fish_missing = int(float(obs.get("fish_found", 1.0)) < 0.5)
+    shake_prompt = int(float(obs.get("shake_prompt", 0.0)) > 0.5)
+    return f"{error},{progress},{bar_missing},{fish_missing},{shake_prompt}"
 
 
 class VisionQLearner:
@@ -336,53 +421,91 @@ class VisionQLearner:
         self.q: dict[str, list[float]] = {}
 
     def values(self, key: str):
-        return self.q.setdefault(key, [0.0, 0.0])
+        return self.q.setdefault(key, [0.0] * len(ACTIONS))
 
     def act(self, obs, epsilon=0.0):
+        epsilon = float(np.clip(epsilon, 0.0, 1.0))
         if self.rng.random() < epsilon:
-            return self.rng.randrange(2)
+            return self.rng.randrange(len(ACTIONS))
         values = self.values(state_key(obs))
-        return self.rng.choice([i for i, v in enumerate(values) if v == max(values)])
+        best = max(values)
+        return self.rng.choice([i for i, value in enumerate(values) if value == best])
 
     def update(self, obs, action, reward, next_obs, done, alpha=0.12, gamma=0.96):
+        if not 0 <= int(action) < len(ACTIONS):
+            raise ValueError("action index is outside the configured action set")
         old = self.values(state_key(obs))[action]
         future = 0.0 if done else max(self.values(state_key(next_obs)))
         self.values(state_key(obs))[action] = old + alpha * (reward + gamma * future - old)
 
     def save(self, path: Path, episodes: int):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"format": 1, "algorithm": "vision-tabular-q-learning",
-                                    "episodes": episodes, "actions": list(ACTIONS),
-                                    "q": self.q}, indent=2), encoding="utf-8")
+        payload = {"format": 2, "algorithm": "vision-tabular-q-learning",
+                   "episodes": episodes, "actions": list(ACTIONS), "q": self.q}
+        temporary = path.with_name(path.name + ".tmp")
+        temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        temporary.replace(path)
 
     @classmethod
-    def load(cls, path: Path):
+    def load(cls, path: Path, seed: int = 7):
         data = json.loads(path.read_text(encoding="utf-8"))
-        model = cls()
-        model.q = {k: list(v) for k, v in data["q"].items()}
+        if data.get("algorithm") != "vision-tabular-q-learning":
+            raise ValueError("File is not a supported vision fishing policy")
+        if data.get("format") not in (1, 2):
+            raise ValueError("Unsupported vision policy format")
+        if data.get("actions") != list(ACTIONS):
+            raise ValueError("Saved vision policy action set does not match this version")
+        model = cls(seed)
+        q_values = {}
+        for key, values in data.get("q", {}).items():
+            if not isinstance(values, list) or len(values) != len(ACTIONS):
+                raise ValueError(f"Invalid Q-values for state {key!r}")
+            # Format 1 states had only error and progress bins. Map them to
+            # the new state with all detector flags set to their old defaults.
+            state = str(key)
+            if len(state.split(",")) == 2:
+                state = f"{state},0,0,0"
+            elif len(state.split(",")) != 5:
+                raise ValueError(f"Invalid vision state key {key!r}")
+            q_values[state] = [float(value) for value in values]
+        model.q = q_values
         return model, int(data.get("episodes", 0))
 
 
-def train(episodes: int, output: Path, seed: int = 7, rod_name: str = "Heaven's Rod"):
-    model = VisionQLearner(seed)
+def train(episodes: int, output: Path, seed: int = 7, rod_name: str = "Heaven's Rod",
+          resume: bool = False, checkpoint_every: int = 100):
+    if episodes < 1:
+        raise ValueError("episodes must be at least 1")
+    if checkpoint_every < 1:
+        raise ValueError("checkpoint_every must be at least 1")
+    previous_episodes = 0
+    if resume and output.exists():
+        model, previous_episodes = VisionQLearner.load(output, seed=seed)
+        print(f"Resumed visual policy after {previous_episodes} episodes.")
+    else:
+        model = VisionQLearner(seed)
     wins = 0
     for episode in range(1, episodes + 1):
-        difficulty = random.Random(seed + episode).uniform(0.7, 1.8)
-        env = FishingSim(seed=seed + episode, difficulty=difficulty, rod_name=rod_name)
+        global_episode = previous_episodes + episode
+        difficulty = random.Random(seed + global_episode).uniform(0.7, 1.8)
+        env = FishingSim(seed=seed + global_episode, difficulty=difficulty, rod_name=rod_name)
         # Train the catch-bar policy separately; the visible shake prompt is
         # handled by the Enter action in play/AI mode.
         env.phase = "FISHING"
         obs = env.observe_pixels()
-        epsilon = max(0.04, 1.0 - episode / max(1, episodes))
+        epsilon = max(0.04, 1.0 - global_episode / max(1, previous_episodes + episodes))
         while not env.done:
             action = model.act(obs, epsilon)
             next_obs, reward, done = env.step(action)
             model.update(obs, action, reward, next_obs, done)
             obs = next_obs
         wins += int(env.caught)
+        if episode % checkpoint_every == 0:
+            model.save(output, global_episode)
+            print(f"Visual checkpoint saved at episode {global_episode} -> {output}")
         if episode % max(1, episodes // 10) == 0 or episode == episodes:
-            print(f"episode {episode}/{episodes} | catch rate so far {wins / episode:.1%} | states {len(model.q)}")
-    model.save(output, episodes)
+            print(f"episode {global_episode} | catch rate this run {wins / episode:.1%} | states {len(model.q)}")
+    model.save(output, previous_episodes + episodes)
     print(f"Saved vision-based policy: {output} (trained with {rod_name})")
 
 
@@ -451,6 +574,9 @@ def main():
     p_train.add_argument("--seed", type=int, default=7)
     p_train.add_argument("--model", type=Path, default=Path("models/vision_fishing_agent.json"))
     p_train.add_argument("--rod", default="Heaven's Rod", help="rod used for catch-bar training")
+    p_train.add_argument("--resume", action="store_true", help="resume from the existing visual policy")
+    p_train.add_argument("--checkpoint-every", type=int, default=100,
+                         help="save a resumable checkpoint every N episodes")
     p_play = sub.add_parser("play", help="play the visual simulator yourself")
     p_play.add_argument("--difficulty", type=float, default=1.0)
     p_play.add_argument("--rod", default="Heaven's Rod", help="exact rod name from simulator/rods.json")
@@ -465,7 +591,8 @@ def main():
     sub.add_parser("rods", help="list every rod in the local catalog")
     args = parser.parse_args()
     if args.command == "train":
-        train(args.episodes, args.model, args.seed, args.rod)
+        train(args.episodes, args.model, args.seed, args.rod,
+              resume=args.resume, checkpoint_every=args.checkpoint_every)
     elif args.command == "play":
         play(None, args.difficulty, True, args.rod, args.lure_speed)
     elif args.command == "ai":

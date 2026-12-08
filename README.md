@@ -37,8 +37,12 @@ python main.py dashboard
 Train for 10,000 episodes, sampling different rods:
 
 ```powershell
-python main.py train --episodes 10000 --mixed-rods
+python main.py train --episodes 10000 --mixed-rods --checkpoint-every 1000
 ```
+
+Training saves atomic checkpoints every 1,000 episodes and resumes from the existing
+model by default. Use `--fresh` to deliberately start a new policy. A checkpoint
+contains the Q-table, cumulative episode count and per-rod passive-session state.
 
 Train or evaluate using one rod:
 
@@ -106,7 +110,13 @@ Watch the saved model:
 python -m real_game.simulator ai --rod "Steady Rod"
 ```
 
-The visual agent receives fish, catch-bar and progress estimates detected from the simulator's rendered pixels. The training routine currently trains the catch-bar phase directly; it does not learn the shake phase or timed passive keypresses. Its model is saved to `models/vision_fishing_agent.json`.
+The visual agent receives fish, catch-bar and progress estimates detected from the simulator's rendered pixels. Missing bar/fish detections are included in the state so a missed detection is not silently treated as a real centre position. The training routine currently trains the catch-bar phase directly; it does not learn the shake phase or timed passive keypresses.
+
+Visual training saves atomic checkpoints every 100 episodes by default. Resume an existing visual policy with:
+
+```powershell
+python -m real_game.simulator train --episodes 1000 --rod "Steady Rod" --resume --checkpoint-every 100
+```
 
 ## 3. Passive Engine 2.0 — current status
 
@@ -114,7 +124,9 @@ The project includes `simulator/passive_engine.py`, an event scheduler used by t
 
 The current registry contains rules for selected rods, including:
 
-- **Player-timed events:** Record Breaker rhythm checks; Oppressor's two-stage parry; Black Fairy's Soul Judgement; Stellarwave Melody sign prompts; and prompts for Apollo's Sunshot, Ancient Idol Rod and Rod of the Eternal King.
+- **Player-timed events:** Record Breaker rhythm checks; Oppressor's two-stage parry; Black Fairy's Soul Judgement; Stellarwave Melody's full 12-sign cycle and completion rewards; and prompts for Apollo's Sunshot, Ancient Idol Rod and Rod of the Eternal King.
+- **Additional rod mechanics:** Black Fairy's approximate soul-orb cash payout; The Lost Rod's current-and-next-catch mutation window; Kings Rod's 30% larger-fish bonus; Vineweaver's approximated forced-progress bonus; and Toxic Spire's pre-rolled Toxic paralysis and progress boost.
+- **Conditional effects:** automatic passives and progress effects can now respect modeled day/night and rainbow-weather conditions, including Dreambreaker's night-only slash.
 - **Automatic event approximations:** selected attacks or progress effects for Trident Rod, Leviathan's Fang Rod, Evil Pitchfork, Nates Blade, Breeze Caster, Dreambreaker, Free Spirit Rod, Azure of Lagoon, Cerulean Fang Rod, Igneous Rupturer, Cryolash, Zeus's Thundermaul, Treasure Rod, Poseidon Rod, Great Dreamer Rod, Kraken Rod, Rod of the Forgotten Fang, Celestial Rod, Duskwire and Scalding Hook.
 - **Falling objects:** Astralhook Rod stars and Halibut Harpoon volleys are handled by a separate visual falling-object mechanic in `real_game/simulator.py`.
 
@@ -122,7 +134,7 @@ These are **prototype rules**, not complete or verified reproductions of every r
 
 The simulator currently models one fish per round. It does not yet implement full boss fights, a complete live fish/reward pool, every mastery ability, or a complete end-to-end version of every rod's multi-stage passive.
 
-## 4. Visible-screen capture and manual demonstration recorder
+## 4. Visible-screen capture and video learning
 
 These tools work with pixels from a user-selected visible desktop region. They are separate from the synthetic visual simulator.
 
@@ -132,25 +144,52 @@ Start the screen preview:
 python -m real_game.screen
 ```
 
-Select the fishing UI region when prompted. The preview currently reports pixel changes; it does not yet understand the real game's fishing UI.
+Select the visible fishing UI region when prompted. The preview shows generic colour candidates,
+their bounding boxes, a colour mask and a frame-difference motion mask. It does not yet know
+which candidate is the actual fish or catch bar.
 
-Record examples while playing manually:
+Calibrate a colour range for the selected region:
 
 ```powershell
-python -m real_game.record
+python -m real_game.screen --calibrate
 ```
 
-Select the same region, then use the preview window's keys:
+Adjust the HSV trackbars and press **S** to save the bounds to
+`config/vision_thresholds.json`. These are reusable pixel thresholds, not a trained Fisch
+detector; lighting, UI themes and effects may require recalibration.
 
-- **1**: label the frame HOLD
-- **2**: label the frame TAP
-- **3**: label the frame RELEASE
-- **S**: skip
-- **Q**: stop recording
+### Video Watch & Learn
 
-Images and labels are written to `datasets/fisch_demos/` (`frames/` and `labels.csv`). Labels are supplied by the person recording; they are not automatically inferred.
+Run the live recorder while playing Fisch manually:
 
-The current screen tools do not detect the real Fisch catch bar, train a model from the recorded dataset, or send gameplay input. The visual Q-learning model is trained on the project's own synthetic minigame, not on live-game screenshots.
+```powershell
+python -m real_game.live_learning
+```
+
+Select a rectangle around the fishing minigame. FischAI observes only left mouse button
+presses that begin inside that rectangle and records a short MP4 clip for each action. Each
+clip includes a short pre-action lead-in, the press/hold and release, and a short post-action
+tail. Quick clicks are labelled **TAP**; sustained presses are labelled **HOLD**. The release
+is visible in the clip and its duration is stored in the CSV metadata.
+
+Videos are stored in `%LOCALAPPDATA%\\FischAI\\dataset\\clips\\` on Windows, with
+`clips.csv` containing their labels and timing metadata. An experimental temporal k-NN
+classifier automatically retrains after enough clips from both action types have been collected and again after each new clip; the app preview displays clip counts and model-update status. Its
+model is stored locally at `%LOCALAPPDATA%\\FischAI\\models\\video_action_knn.json`.
+The classifier only learns to distinguish the recorded TAP/HOLD examples from video
+sequences. It is not yet a fish/bar detector, a fishing strategy, or a live-game controller.
+
+The recorder does not save standalone screenshot files, record keyboard input, observe
+right/middle mouse buttons, or capture clicks that start outside the selected rectangle.
+It does not send gameplay input. Videos and models remain on that PC and are not uploaded
+to GitHub. Keep the selected rectangle limited to the Fisch UI.
+
+The recorder can be stopped with **Q** or **Escape** while its preview is focused. You can
+adjust the recording rate with `--fps` (default 8, allowed 2–30).
+
+The current screen tools do not yet reliably identify the real Fisch catch bar or fish, or
+send gameplay input. The visual Q-learning model is trained on the project's own synthetic
+minigame, not on live-game videos.
 
 ## Rod catalogue
 
@@ -158,21 +197,20 @@ The local catalogue currently contains **147 entries** in `simulator/rods.json`.
 
 ## Tests
 
-Run the passive-engine unit tests from the repository root:
+Run the unit tests from the repository root:
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-Tests are a development aid, not proof that the simulator matches Fisch. The project should be tested locally after changes; do not assume a GitHub commit means the code has been executed successfully.
+Tests are a development aid, not proof that the simulator matches Fisch. A GitHub Actions workflow is configured to run the suite on pushes to the development branch and pull requests to main. Test results still need to be checked; do not assume a GitHub commit means the code has been executed successfully.
 
 ## Roadmap
 
-- Connect the passive engine to a consistent, testable event interface.
-- Improve passive accuracy and implement remaining rod-specific mechanics in small verified batches.
-- Add explicit support for mastery, catch-to-catch state and reward outcomes.
-- Improve the synthetic fish behaviours and add boss-style encounters as separate simulator scenarios.
-- Train and evaluate perception models on manually labelled screenshots.
+- Continue adding and verifying rod-specific mechanics, mastery states and catch-to-catch rewards.
+- Improve real-screen object detection and connect labelled demonstrations to perception training.
+- Improve synthetic fish behaviours and add boss-style encounters as separate simulator scenarios.
+- Evaluate checkpointed policies and compare training runs with reproducible metrics.
 - Investigate PyTorch only when a neural model is justified by the dataset and task.
 
 ## Safety and scope
@@ -203,3 +241,16 @@ Open port **8765** from the Ports panel in Codespaces. You can also run the test
 
 **Codespaces limitation:** a standard Codespace is a headless Linux container, not your Windows desktop. The headless trainer and browser dashboard work there, but OpenCV windows (`real_game.simulator`, `real_game.screen`, and `real_game.record`) need a graphical desktop and are not directly viewable in the normal Codespaces terminal. The screen-capture tool also captures the Codespace's environment, not your separate local PC display. Use those desktop tools locally on your computer.
 
+
+
+## Windows desktop app
+
+A packaged Windows build is produced by GitHub Actions. See [BUILD_WINDOWS.md](BUILD_WINDOWS.md) for download instructions. The build bundles Python and the runtime dependencies, so the target Windows PC does not need Python installed. The current app launches the experimental visible-screen preview only; it is not a trained Fisch detector and does not send gameplay input.
+
+
+### Video Learning 3.0
+
+The Windows app now records short MP4 clips around left-mouse fishing actions in the selected
+visible Fisch region. It stores video clips and a CSV manifest locally, then trains an
+experimental temporal video classifier once it has enough TAP and HOLD examples. See
+[BUILD_WINDOWS.md](BUILD_WINDOWS.md) for setup, storage and limitations.

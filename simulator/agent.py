@@ -61,9 +61,12 @@ class QLearningAgent:
         return total_reward
 
     def save(self, path: Path, metadata: dict[str, Any]) -> None:
+        """Atomically save a policy so an interrupted training run keeps its last checkpoint."""
         path.parent.mkdir(parents=True, exist_ok=True)
         payload = {"format": 1, "metadata": metadata, "actions": list(self.ACTIONS), "q": dict(self.q)}
-        path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        temporary = path.with_name(path.name + ".tmp")
+        temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        temporary.replace(path)
 
     @classmethod
     def load(cls, path: Path, seed: int | None = None) -> tuple["QLearningAgent", dict[str, Any]]:
@@ -106,6 +109,8 @@ def choose_rod(target: str = "any", *, min_luck: float | None = None,
 
 
 def evaluate(agent: QLearningAgent, rod: Rod, episodes: int = 100, seed: int = 10000) -> dict[str, float]:
+    if episodes < 1:
+        raise ValueError("episodes must be at least 1")
     successes = 0
     steps = []
     for index in range(episodes):

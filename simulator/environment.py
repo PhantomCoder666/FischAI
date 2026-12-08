@@ -44,7 +44,7 @@ class FishingEnvironment:
         self.effects = self.rod.passive_effects or effects_for_rod(self.rod.name, self.rod.passive, self.rod.passive_status)
         self.reset()
 
-    def reset(self) -> dict[str, float | bool | str]:
+    def reset(self) -> dict[str, float | int | bool | str]:
         self.fish_position = self.rng.uniform(0.25, 0.75)
         self.fish_velocity = self.rng.uniform(-0.012, 0.012)
         self.is_day = self.rng.random() < 0.5
@@ -65,12 +65,19 @@ class FishingEnvironment:
         self.passive_events: list[str] = []
         self.catch_value = 0.0
         self.catch_mutations: list[str] = []
+        self.catch_soul_orbs = 0
         self.catch_weight = 0.0
         self.catch_rarity = ""
         self.catch_perfect = False
         self.inside_steps = 0
         self.forced_progress_level = 0.0
         self.stun_steps = 0
+        self.toxic_spire_active = False
+        toxic_spire = self.effects.get("toxic_spire")
+        if toxic_spire and self.rng.random() < float(toxic_spire["toxic_chance"]):
+            self.toxic_spire_active = True
+            self.stun_steps = self.max_steps
+            self.passive_events.append("Toxic Spire: Toxic fish paralyzed")
         self.harpoon_hits = 0
         self.next_harpoon_volley = 0.0
         self.passive_charge = 0.0
@@ -85,7 +92,7 @@ class FishingEnvironment:
         self.last_catch_value = 0.0
         return self.observe()
 
-    def observe(self) -> dict[str, float | bool | str]:
+    def observe(self) -> dict[str, float | int | bool | str]:
         observation = {
             "fish_position": self.fish_position,
             "fish_velocity": self.fish_velocity,
@@ -95,6 +102,7 @@ class FishingEnvironment:
             "catch_progress": self.catch_progress,
             "catch_value": self.catch_value,
             "catch_mutation": ", ".join(self.catch_mutations),
+            "catch_soul_orbs": self.catch_soul_orbs,
             "catch_weight": self.catch_weight,
             "catch_rarity": self.catch_rarity,
             "passive_event": self.passive_events[-1] if self.passive_events else "",
@@ -106,7 +114,7 @@ class FishingEnvironment:
             observation["passive_charge"] = self.passive_charge
         return observation
 
-    def step(self, action: float) -> tuple[dict[str, float | bool | str], float, bool]:
+    def step(self, action: float) -> tuple[dict[str, float | int | bool | str], float, bool]:
         """Move the bar with an action in [-1, 1], return observation/reward/done."""
         if self.catch_completed or self.catch_failed:
             return self.observe(), 0.0, True
@@ -151,6 +159,8 @@ class FishingEnvironment:
             if (condition == "night" and not self.is_day) or (condition == "daytime" and self.is_day) or (
                     "rainbow" in condition and self.weather == "rainbow"):
                 speed += float(conditional["amount"])
+        if self.toxic_spire_active:
+            speed += float(self.effects["toxic_spire"]["progress_speed_bonus"])
         forced = self.effects.get("forced_progress")
         if forced:
             ramp = float(forced["ramp_per_second"]) * self.STEP_SECONDS
@@ -176,7 +186,6 @@ class FishingEnvironment:
             self.catch_progress = 1.0
             self.passive_events.append("Royal Escort rescued a missed catch")
             self.catch_value = self._resolve_catch()
-            reward += min(0.25, self.catch_value / 10000.0)
             reward += min(0.25, self.catch_value / 10000.0)
         return self.observe(), reward, self.catch_completed or self.catch_failed
 
@@ -272,6 +281,12 @@ class FishingEnvironment:
         if time_mismatch and not self.effects.get("ignores_time_preference", False):
             luck -= 50.0
         dynamic_mutations = list(self.effects.get("mutations", []))
+        toxic_spire = self.effects.get("toxic_spire")
+        if toxic_spire:
+            # Toxic is pre-rolled at the start of this catch so its paralysis
+            # can affect the minigame, rather than being assigned after it ends.
+            dynamic_mutations = [m for m in dynamic_mutations
+                                 if m["name"].casefold() != str(toxic_spire["mutation"]).casefold()]
         blaze = self.effects.get("blaze_stages")
         blaze_stage = int(self.passive_session.get("blaze_stage", 0)) if blaze else 0
         blaze_remaining = float(self.passive_session.get("blaze_seconds", 0.0)) if blaze else 0.0
@@ -367,6 +382,10 @@ class FishingEnvironment:
                 self.catch_mutations.append(mutation["name"])
                 value *= mutation["multiplier"]
                 break
+        if toxic_spire and self.toxic_spire_active:
+            self.catch_mutations.append(str(toxic_spire["mutation"]))
+            value *= float(toxic_spire["mutation_multiplier"])
+            self.passive_events.append("Toxic Spire: Toxic mutation secured")
         if active_buff and buff_active:
             self.catch_mutations.append("Celestial")
             value *= float(active_buff.get("mutation_multiplier", 1.0))
@@ -404,6 +423,18 @@ class FishingEnvironment:
                     else:
                         value *= mutation["multiplier"]
                     self.catch_mutations.append(mutation["name"])
+        lost_window = self.effects.get("lost_mutation_window")
+        if lost_window:
+            remaining = int(self.passive_session.get("lost_catches_remaining", 0))
+            if self.catch_perfect:
+                remaining = max(remaining, int(lost_window["catches"]))
+            if remaining > 0:
+                if self.rng.random() < float(lost_window["chance"]):
+                    self.catch_mutations.append(str(lost_window["mutation"]))
+                    value *= float(lost_window.get("multiplier", 1.0))
+                    self.passive_events.append("The Lost Rod: Lost mutation roll")
+                remaining -= 1
+            self.passive_session["lost_catches_remaining"] = remaining
         if riptide and self.catch_perfect:
             charge = int(self.passive_session.get("riptide_perfect_catches", 0)) + 1
             if charge >= int(riptide["perfect_catches"]):
@@ -467,6 +498,16 @@ class FishingEnvironment:
             copies = 3 if self.weather == "clear" else 2
             value *= copies
             self.passive_events.append(f"Lucid catch duplicated {copies}x")
+        soul_orbs = self.effects.get("soul_orbs")
+        if soul_orbs:
+            if "Purgatorial" in self.catch_mutations:
+                self.catch_soul_orbs = int(soul_orbs["purgatorial_count"])
+            elif self.rng.random() < float(soul_orbs["chance"]):
+                self.catch_soul_orbs = self.rng.randint(
+                    int(soul_orbs["count_min"]), int(soul_orbs["count_max"]))
+            if self.catch_soul_orbs:
+                value += value * float(soul_orbs["value_fraction"]) * self.catch_soul_orbs
+                self.passive_events.append(f"Black Fairy: {self.catch_soul_orbs} soul orbs")
         self.last_catch_value = value
         return value
 

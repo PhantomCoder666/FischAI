@@ -54,6 +54,8 @@ class PassiveEngine:
         self.locked_until = 0.0
         self.successful_parries = 0
         self.missed_parries = 0
+        self.zodiac_signs = 0
+        self.zodiac_complete = False
         self.progress_multiplier = 1.0
         self.control_multiplier = 1.0
         self.penalty_until = 0.0
@@ -66,18 +68,33 @@ class PassiveEngine:
         return elapsed + self.rng.uniform(float(cfg.get("cadence_min", 5)), float(cfg.get("cadence_max", 10)))
 
     def start_round(self) -> None:
+        """Reset all per-catch state so one fish cannot leak buffs into the next."""
         self.event = None
         self.last_status = ""
+        self.energy = 0
+        self.locked_until = 0.0
+        self.successful_parries = 0
+        self.missed_parries = 0
+        self.zodiac_signs = 0
+        self.zodiac_complete = False
+        self.progress_multiplier = 1.0
+        self.control_multiplier = 1.0
+        self.penalty_until = 0.0
         self.next_event = 0.0
         if not self.config:
             return
         cfg = self.config
         if "first" in cfg:
             self.next_event = float(cfg["first"])
+        elif cfg.get("auto"):
+            # Automatic passives begin after their own configured cadence,
+            # not the generic 3–8 second delay used by prompted events.
+            self.next_event = self._delay(0.0)
         else:
             self.next_event = self.rng.uniform(float(cfg.get("first_min", 3)), float(cfg.get("first_max", 8)))
 
-    def tick(self, elapsed: float, bar_y: float, special: bool = False) -> dict[str, Any]:
+    def tick(self, elapsed: float, bar_y: float, special: bool = False,
+             conditions: dict[str, bool] | None = None) -> dict[str, Any]:
         result: dict[str, Any] = {"progress": 0.0, "status": "", "event": None,
                                   "progress_multiplier": self.progress_multiplier,
                                   "control_multiplier": self.control_multiplier}
@@ -85,7 +102,7 @@ class PassiveEngine:
         if not cfg:
             return result
 
-        if self.event and elapsed > self.event["expires"]:
+        if self.event and elapsed >= self.event["expires"]:
             kind = self.event["kind"]
             self.event = None
             if kind == "parry":
@@ -101,17 +118,21 @@ class PassiveEngine:
         if elapsed >= self.penalty_until:
             self.progress_multiplier = 1.0
             self.control_multiplier = 1.0
+        result["progress_multiplier"] = self.progress_multiplier
 
         # Timed automatic passives: no extra keypress is required.
         if cfg.get("auto") and elapsed >= self.next_event:
-            if self.rng.random() <= float(cfg.get("chance", 1.0)):
+            condition = cfg.get("condition")
+            condition_met = not condition or bool((conditions or {}).get(str(condition), False))
+            if condition_met and self.rng.random() <= float(cfg.get("chance", 1.0)):
                 result["progress"] += float(cfg.get("progress", 0.0))
                 result["status"] = f"{cfg['auto'].replace('_', ' ').title()} passive!"
                 if cfg.get("stun") and self.rng.random() <= float(cfg.get("stun_chance", 1.0)):
                     result["stun_seconds"] = float(cfg["stun"])
             self.next_event = self._delay(elapsed)
 
-        if self.event is None and cfg.get("event") and elapsed >= self.next_event:
+        if (self.event is None and cfg.get("event") and elapsed >= self.next_event
+                and not (cfg.get("event") == "zodiac" and self.zodiac_complete)):
             kind = str(cfg["event"])
             self.event = {"kind": kind, "target": self.rng.uniform(.18, .82),
                           "expires": elapsed + float(cfg.get("window", 2.5)), "stage": 1}
@@ -121,7 +142,8 @@ class PassiveEngine:
                 "judgement": "SOUL JUDGEMENT — align and press F",
                 "charge": "SUNSHOT CHARGE — align and press F",
                 "idol": "IDOL'S JUDGEMENT — align and press F",
-                "royal_escort": "ROYAL ESCORT — align and press F",\n                "zodiac": "ZODIAC SIGN — align and press F",
+                "royal_escort": "ROYAL ESCORT — align and press F",
+                "zodiac": "ZODIAC SIGN — align and press F",
             }.get(kind, "SPECIAL EVENT — press F")
 
         if special and self.event:
@@ -138,6 +160,8 @@ class PassiveEngine:
                         self.locked_until = elapsed + 30
                         self.energy = 0
                         result["status"] += " — LOCKED IN!"
+                    self.event = None
+                    self.next_event = self._delay(elapsed)
                 elif kind == "parry":
                     if event["stage"] == 1:
                         event["stage"] = 2
@@ -157,22 +181,37 @@ class PassiveEngine:
                     result["status"] = "SOUL JUDGEMENT HIT!"
                     self.event = None
                     self.next_event = self._delay(elapsed)
+                elif kind == "zodiac":
+                    self.zodiac_signs = min(12, self.zodiac_signs + 1)
+                    result["progress"] += .03
+                    result["zodiac_signs"] = self.zodiac_signs
+                    result["status"] = f"ZODIAC SIGN {self.zodiac_signs}/12!"
+                    if self.zodiac_signs in (4, 8):
+                        result["status"] += " — CONSTELLATION MILESTONE!"
+                    if self.zodiac_signs >= 12:
+                        self.zodiac_complete = True
+                        result["extra_catch"] = True
+                        result["sparkling_bonus"] = .10
+                        result["stellar_status_seconds"] = 120.0
+                        result["status"] += " — STELLARWAVE COMPLETE!"
+                    self.event = None
+                    self.next_event = self._delay(elapsed)
                 else:
                     result["progress"] += .09 if kind == "charge" else .04
                     result["status"] = f"{kind.replace('_', ' ').title()} successful!"
                     self.event = None
                     self.next_event = self._delay(elapsed)
             else:
-                result["status"] = "Special missed — align with the pink marker"
-            if self.event is event and event["kind"] != "parry":
-                self.event = None
-                self.next_event = self._delay(elapsed)
+                # A mistimed press does not erase the prompt; the player can
+                # realign and retry until the event's expiry window closes.
+                result["status"] = "Not aligned — realign and retry before the timer ends"
 
         if elapsed < self.locked_until:
             result["status"] = (result["status"] + " | LOCKED IN").strip(" |")
             result["progress_multiplier"] = 1.5
         result["event"] = dict(self.event) if self.event else None
         result["energy"] = self.energy
+        result["zodiac_signs"] = self.zodiac_signs
         result["progress_multiplier"] = max(float(result["progress_multiplier"]), self.progress_multiplier)
         result["control_multiplier"] = self.control_multiplier
         return result

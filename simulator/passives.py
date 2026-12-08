@@ -28,7 +28,7 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
                                "bonus_cash_fraction": 0.0, "instant_fill_chance": 0.0,
                                "forced_progress": None, "tree_bonus": None, "after_perfect": [],
                                "perfect_luck_stack": None, "luck_multiplier": 1.0, "active_after_catches": None,
-                               "day_night_progress": {}, "day_night_weight": {}, "ignores_time_preference": False, "notes": []}
+                               "lost_mutation_window": None, "day_night_progress": {}, "day_night_weight": {}, "ignores_time_preference": False, "notes": []}
 
     # Compact wiki notation, e.g. "Solar 25%x5.3" or "Kaito's Blessing 25%x2.8".
     mutation_pattern = re.compile(
@@ -231,12 +231,22 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
         effects["after_perfect"] = [{"name": "Chaotic", "chance": 0.97, "multiplier": 6.2},
                                     {"name": "Serene", "chance": 0.03, "multiplier": 8.5}]
     if name.casefold() == "the lost rod":
-        effects["after_perfect"] = [{"name": "Lost", "chance": 0.36, "multiplier": 1.0}]
+        effects["lost_mutation_window"] = {"catches": 2, "mutation": "Lost", "chance": 0.36}
+    if name.casefold() == "black fairy":
+        effects["soul_orbs"] = {"chance": 0.45, "count_min": 1, "count_max": 4,
+                                "value_fraction": 0.25, "purgatorial_count": 4}
+        effects["notes"].append("Soul-orb chance and value are local simulator approximations; mastery buffs are not modeled.")
+    if name.casefold() == "vineweaver rod":
+        effects["progress_speed"] += 0.10
+        effects["notes"].append("The +10% forced-progress speed is approximated as +10% simulator progress speed.")
+    if name.casefold() == "toxic spire rod":
+        effects["toxic_spire"] = {"toxic_chance": 0.25, "mutation": "Toxic",
+                                  "mutation_multiplier": 6.0, "progress_speed_bonus": 0.70}
     if name.casefold() == "verdant shear rod":
         effects["tree_bonus"] = {"chance": 0.20, "multiplier": 3.0}
 
     # Static weight and catch-value effects.
-    larger = re.search(r"all fish are\s+(\d+(?:\.\d+)?)%\s+larger", text, re.I)
+    larger = re.search(r"all fish (?:caught )?are\s+(\d+(?:\.\d+)?)%\s+(?:larger|bigger)", text, re.I)
     weight = re.search(r"\+\s*(\d+(?:\.\d+)?)%\s+(?:fish\s+)?weight", text, re.I)
     if larger:
         effects["weight_multiplier"] *= 1.0 + float(larger.group(1)) / 100.0
@@ -275,6 +285,7 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
         bool(effects.get("riptide_tide")), bool(effects.get("lucid_clone")), bool(effects.get("ignores_time_preference")),
         bool(effects.get("initial_progress")), bool(effects.get("input_charge")), bool(effects.get("multi_catch")),
         bool(effects.get("royal_escort")), bool(effects.get("meg_cycle")), bool(effects.get("cash_swing")),
+        bool(effects.get("lost_mutation_window")), bool(effects.get("soul_orbs")),
         bool(effects.get("toxin_stacks")), bool(effects.get("thunder_charge")),
     ))
     if not has_runtime_effect:
