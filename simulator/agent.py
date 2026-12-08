@@ -109,6 +109,8 @@ def choose_rod(target: str = "any", *, min_luck: float | None = None,
 
 
 def evaluate(agent: QLearningAgent, rod: Rod, episodes: int = 100, seed: int = 10000) -> dict[str, float]:
+    if episodes < 1:
+        raise ValueError("episodes must be at least 1")
     successes = 0
     steps = []
     for index in range(episodes):
