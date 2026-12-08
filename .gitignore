@@ -1,3 +1,7 @@
 __pycache__/
 *.py[cod]
 .venv/
+config/vision_thresholds.json
+datasets/fisch_demos/
+models/*.tmp
+models/*.labels.json
