@@ -21,6 +21,11 @@ class VisionHelperTests(unittest.TestCase):
         self.assertAlmostEqual(objects[0]["center_x"], 15.0, delta=1.0)
         self.assertAlmostEqual(objects[0]["center_y"], 15.0, delta=1.0)
 
+    def test_hsv_mask_rejects_inverted_saturation_bounds(self):
+        frame = np.zeros((10, 10, 3), dtype=np.uint8)
+        with self.assertRaises(ValueError):
+            hsv_mask(frame, (0, 200, 100), (10, 100, 255))
+
     def test_motion_mask_handles_first_frame_and_detects_change(self):
         first = np.zeros((20, 20, 3), dtype=np.uint8)
         mask, changed, previous = motion_mask(first, None)
