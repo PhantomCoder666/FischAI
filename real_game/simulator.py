@@ -48,6 +48,7 @@ class FishingSim:
     def reset(self):
         self.fish_y = self.rng.uniform(0.25, 0.75)
         self.fish_v = self.rng.uniform(-0.012, 0.012) * self.difficulty
+        self.fish_stun_steps = 0
         self.bar_y = 0.5
         self.bar_v = 0.0
         self.progress = float(np.clip(self.effects.get("initial_progress", 0.18), 0.0, 1.0))
@@ -135,16 +136,22 @@ class FishingSim:
         if passive.get("mutation"):
             self.catch_mutation = passive["mutation"]
         if passive.get("stun_seconds", 0) > 0:
-            self.fish_v = 0.0
+            stun_steps = max(1, round(float(passive["stun_seconds"]) * 60))
+            self.fish_stun_steps = max(self.fish_stun_steps, stun_steps)
         self.passive_progress_multiplier = float(passive.get("progress_multiplier", 1.0))
         self.passive_control_multiplier = float(passive.get("control_multiplier", 1.0))
 
-        # Fish has momentum, occasional direction changes, and difficulty-scaled bursts.
-        if self.rng.random() < 0.035 * self.difficulty:
-            self.fish_v += self.rng.uniform(-0.025, 0.025) * self.difficulty
-        self.fish_v += self.rng.uniform(-0.0018, 0.0018) * self.difficulty
-        self.fish_v = float(np.clip(self.fish_v, -0.045 * self.difficulty, 0.045 * self.difficulty))
-        self.fish_y += self.fish_v
+        # Stuns last for their configured duration instead of a single frame.
+        if self.fish_stun_steps > 0:
+            self.fish_stun_steps -= 1
+            self.fish_v = 0.0
+        else:
+            # Fish has momentum, occasional direction changes, and difficulty-scaled bursts.
+            if self.rng.random() < 0.035 * self.difficulty:
+                self.fish_v += self.rng.uniform(-0.025, 0.025) * self.difficulty
+            self.fish_v += self.rng.uniform(-0.0018, 0.0018) * self.difficulty
+            self.fish_v = float(np.clip(self.fish_v, -0.045 * self.difficulty, 0.045 * self.difficulty))
+            self.fish_y += self.fish_v
         if self.fish_y < 0.035 or self.fish_y > 0.965:
             self.fish_y = float(np.clip(self.fish_y, 0.035, 0.965))
             self.fish_v *= -0.85
@@ -309,8 +316,8 @@ def detect_screen(frame: np.ndarray) -> dict[str, float]:
     shake_prompt = float(np.count_nonzero(shake_pixels) > 100)
     result = {
         "shake_prompt": shake_prompt,
-        "bar_y": float(np.clip(((bar_y or span / 2) - 7) / span, 0, 1)),
-        "fish_y": float(np.clip(((fish_y or span / 2) - 7) / span, 0, 1)),
+        "bar_y": float(np.clip(((bar_y if bar_y is not None else span / 2) - 7) / span, 0, 1)),
+        "fish_y": float(np.clip(((fish_y if fish_y is not None else span / 2) - 7) / span, 0, 1)),
         "bar_found": float(bar_y is not None),
         "fish_found": float(fish_y is not None),
         "progress": 0.0,
