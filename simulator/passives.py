@@ -233,7 +233,8 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
     if name.casefold() == "the lost rod":
         effects["lost_mutation_window"] = {"catches": 2, "mutation": "Lost", "chance": 0.36}
     if name.casefold() == "vineweaver rod":
-        effects["forced_progress_multiplier"] = 1.10
+        effects["progress_speed"] += 0.10
+        effects["notes"].append("The +10% forced-progress speed is approximated as +10% simulator progress speed.")
     if name.casefold() == "toxic spire rod":
         effects["toxic_spire"] = {"toxic_chance": 0.25, "mutation": "Toxic",
                                   "mutation_multiplier": 6.0, "progress_speed_bonus": 0.70}
