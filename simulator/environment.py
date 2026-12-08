@@ -177,7 +177,6 @@ class FishingEnvironment:
             self.passive_events.append("Royal Escort rescued a missed catch")
             self.catch_value = self._resolve_catch()
             reward += min(0.25, self.catch_value / 10000.0)
-            reward += min(0.25, self.catch_value / 10000.0)
         return self.observe(), reward, self.catch_completed or self.catch_failed
 
     def _passive_progress(self) -> float:
