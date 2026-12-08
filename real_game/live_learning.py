@@ -129,7 +129,6 @@ def run_live_learning(output: Path | None = None, monitor: int = 1, fps: int = 8
     clip_frames: list[np.ndarray] | None = None
     press_time = 0.0
     release_time: float | None = None
-    clip_started_at = 0.0
     saved = 0
     new_file = not csv_path.exists()
 
@@ -201,7 +200,6 @@ def run_live_learning(output: Path | None = None, monitor: int = 1, fps: int = 8
                             clip_frames = [frame.copy() for frame in pre_roll]
                             clip_frames.append(roi.copy())
                             press_time = event_time
-                            clip_started_at = event_time
                             release_time = None
                     elif event == "up" and clip_frames is not None and release_time is None:
                         current_duration = max(0.0, event_time - press_time)
@@ -209,8 +207,7 @@ def run_live_learning(output: Path | None = None, monitor: int = 1, fps: int = 8
                         release_time = event_time
 
                 if clip_frames is not None:
-                    if not clip_frames or not np.array_equal(clip_frames[-1], roi):
-                        clip_frames.append(roi.copy())
+                    clip_frames.append(roi.copy())
                     if release_time is not None and now - release_time >= POST_ROLL_SECONDS:
                         save_clip(writer, handle, current_label, current_duration, clip_frames)
                         clip_frames = None
