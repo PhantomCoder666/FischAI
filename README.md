@@ -174,7 +174,7 @@ is visible in the clip and its duration is stored in the CSV metadata.
 
 Videos are stored in `%LOCALAPPDATA%\\FischAI\\dataset\\clips\\` on Windows, with
 `clips.csv` containing their labels and timing metadata. An experimental temporal k-NN
-classifier is retrained after enough clips from both action types have been collected; its
+classifier automatically retrains after enough clips from both action types have been collected and again after each new clip; the app preview displays clip counts and model-update status. Its
 model is stored locally at `%LOCALAPPDATA%\\FischAI\\models\\video_action_knn.json`.
 The classifier only learns to distinguish the recorded TAP/HOLD examples from video
 sequences. It is not yet a fish/bar detector, a fishing strategy, or a live-game controller.
