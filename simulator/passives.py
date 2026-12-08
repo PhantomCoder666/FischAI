@@ -110,7 +110,18 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
         effects["perfect_luck_stack"] = {"perfect_bonus": 0.5, "max_stacks": 3, "duration_seconds": 120}
     if name.casefold() == "nocturnal rod":
         effects["ignores_time_preference"] = True
+    # Visual event passives: projectiles fall through the catch-bar track.
+    if name.casefold() == "astralhook rod":
+        effects["falling_collectibles"] = {
+            "interval_min": 1.2, "interval_max": 2.4, "count_min": 1, "count_max": 1,
+            "hit_progress": 0.15, "label": "Falling Star"
+        }
     if name.casefold() == "halibut harpoon":
+        effects["falling_collectibles"] = {
+            "interval": 5.0, "count_min": 15, "count_max": 35,
+            "hit_progress": 0.01, "weight_threshold": 15, "weight_multiplier": 1.7,
+            "label": "Harpoon Volley"
+        }
         effects["weight_multiplier"] = 1.20
         effects["mutations"] = [
             {"name": "Bathyal", "chance": 0.20, "multiplier": 7.0},
