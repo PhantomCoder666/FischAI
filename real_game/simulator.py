@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import json
 import random
-import time
 from pathlib import Path
 
 import cv2
@@ -262,7 +261,7 @@ def main():
     parser = argparse.ArgumentParser(description="OpenCV Fisch-style fishing simulator")
     sub = parser.add_subparsers(dest="command", required=True)
     p_train = sub.add_parser("train", help="train a policy using OpenCV-detected pixels")
-    p_train.add_argument("--episodes", type=int, default=3000)
+    p_train.add_argument("--episodes", type=int, default=500)
     p_train.add_argument("--seed", type=int, default=7)
     p_train.add_argument("--model", type=Path, default=Path("models/vision_fishing_agent.json"))
     p_play = sub.add_parser("play", help="play the visual simulator yourself")
