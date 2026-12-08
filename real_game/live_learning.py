@@ -74,12 +74,22 @@ def run_live_learning(output: Path | None = None, monitor: int = 1, fps: int = 8
     saved = 0
     new_file = not csv_path.exists()
 
+    left_press_started_inside = False
+
     def on_click(px: int, py: int, button: mouse.Button, pressed: bool) -> None:
-        # Whitelist only the left button and only clicks inside the selected game ROI.
+        # Whitelist only the left button. Once a press starts in the game ROI,
+        # also observe its release even if the pointer moves outside the ROI.
+        nonlocal left_press_started_inside
         if button != mouse.Button.left:
             return
-        if region_left <= px < region_left + width and region_top <= py < region_top + height:
-            events.put(("down" if pressed else "up", time.monotonic()))
+        inside = region_left <= px < region_left + width and region_top <= py < region_top + height
+        if pressed:
+            left_press_started_inside = inside
+            if inside:
+                events.put(("down", time.monotonic()))
+        elif left_press_started_inside:
+            left_press_started_inside = False
+            events.put(("up", time.monotonic()))
 
     def save_example(writer, handle, frame, label: str) -> None:
         nonlocal saved, model_ready
