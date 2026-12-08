@@ -17,7 +17,6 @@ from pathlib import Path
 import cv2
 import mss
 import numpy as np
-from pynput import mouse
 
 from real_game.screen import capture_monitor, select_region
 
@@ -115,7 +114,15 @@ def run_live_learning(output: Path | None = None, monitor: int = 1, fps: int = 8
     clips_dir.mkdir(parents=True, exist_ok=True)
     csv_path = dataset / "clips.csv"
     model_path = root / "models" / "video_action_knn.json"
+    # Import the desktop hook only when the GUI recorder is launched; this keeps
+    # the video feature extractor importable in headless test/build environments.
+    from pynput import mouse
+
     x, y, width, height = select_region(monitor)
+    width -= width % 2
+    height -= height % 2
+    if width < 2 or height < 2:
+        raise RuntimeError("Selected region is too small for MP4 recording.")
     with mss.mss() as grabber:
         bounds = grabber.monitors[monitor]
         region_left = int(bounds["left"]) + x
