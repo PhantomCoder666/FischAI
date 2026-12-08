@@ -16,6 +16,7 @@ import numpy as np
 
 from simulator.catalog import find_rod, load_rods
 from simulator.passives import effects_for_rod
+from simulator.passive_engine import PassiveEngine
 
 WIDTH, HEIGHT = 960, 600
 TRACK = (390, 105, 570, 495)  # left, top, right, bottom
@@ -38,6 +39,9 @@ class FishingSim:
                            max(0.05, min(1.5, lure_speed_override)))
         self.next_passive_ticks: dict[int, float] = {}
         self.catch_mutation = ""
+        self.passive_engine = PassiveEngine(self.rod.name, self.rng)
+        self.passive_event = None
+        self.passive_status = ""
         self.reset()
 
     def reset(self):
@@ -57,6 +61,9 @@ class FishingSim:
             for i, item in enumerate(self.effects.get("periodic_progress", []))
         }
         self.catch_mutation = ""
+        self.passive_engine.start_round()
+        self.passive_event = None
+        self.passive_status = ""
         # Visible passive projectiles/collectibles in this local minigame.
         self.falling_objects = []
         self.passive_hits = 0
@@ -71,7 +78,7 @@ class FishingSim:
         self.shakes_done = 0
         return self.observe_pixels()
 
-    def step(self, action: int, enter: bool = False):
+    def step(self, action: int, enter: bool = False, special: bool = False):
         if self.done:
             return self.observe_pixels(), 0.0, True
         if self.phase == "WAITING":
@@ -119,6 +126,17 @@ class FishingSim:
             if self.passive_hits >= int(falling["weight_threshold"]):
                 self.passive_weight_multiplier = float(falling.get("weight_multiplier", 1.0))
 
+        passive = self.passive_engine.tick(elapsed, self.bar_y, special=special)
+        self.passive_event = passive.get("event")
+        self.passive_status = passive.get("status", "")
+        self.progress = float(np.clip(self.progress + float(passive.get("progress", 0.0)), 0, 1))
+        if passive.get("mutation"):
+            self.catch_mutation = passive["mutation"]
+        if passive.get("stun_seconds", 0) > 0:
+            self.fish_v = 0.0
+        self.passive_progress_multiplier = float(passive.get("progress_multiplier", 1.0))
+        self.passive_control_multiplier = float(passive.get("control_multiplier", 1.0))
+
         # Fish has momentum, occasional direction changes, and difficulty-scaled bursts.
         if self.rng.random() < 0.035 * self.difficulty:
             self.fish_v += self.rng.uniform(-0.025, 0.025) * self.difficulty
@@ -131,7 +149,7 @@ class FishingSim:
 
         inside = abs(self.fish_y - self.bar_y) <= self.control / 2 + 0.018
         self.last_inside = inside
-        speed = 1.0 + float(self.effects.get("progress_speed", 0.0))
+        speed = (1.0 + float(self.effects.get("progress_speed", 0.0))) * getattr(self, "passive_progress_multiplier", 1.0)
         gain = (0.0065 if inside else -0.0045) * self.difficulty**0.15 * speed
         for i, item in enumerate(self.effects.get("periodic_progress", [])):
             if elapsed >= self.next_passive_ticks[i]:
@@ -214,6 +232,20 @@ class FishingSim:
             if threshold:
                 cv2.putText(frame, f"Weight bonus: {self.passive_weight_multiplier:.2f}x ({threshold} hits)",
                             (690, 325), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (130, 220, 245), 1)
+
+        # Event-based passive prompt. The marker is visible and F triggers the
+        # special action; alignment is checked against the catch-bar centre.
+        if self.passive_event:
+            target_y = top + 7 + int(float(self.passive_event["target"]) * track_h)
+            cv2.line(frame, (left + 4, target_y), (right - 4, target_y), (255, 80, 220), 3)
+            cv2.putText(frame, f"{self.passive_event['kind'].upper()}  [F]", (700, 365),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 120, 220), 2)
+        if self.passive_status:
+            cv2.putText(frame, self.passive_status[:70], (690, 395),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.40, (255, 170, 220), 1)
+        if self.rod.name.casefold() == "record breaker":
+            cv2.putText(frame, f"Flowstate energy: {self.passive_engine.energy}/7",
+                        (690, 425), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (180, 220, 255), 1)
 
         # Progress meter.
         px, py, pw, ph = 650, 155, 34, 300
@@ -403,7 +435,7 @@ def play(model_path: Path | None, difficulty: float, human: bool, rod_name: str,
             action = model.act(pixels)
         else:
             action = 0
-        env.step(action, enter=enter)
+        env.step(action, enter=enter, special=(key == ord("f")))
         if env.done:
             result_text = "Caught! Press R for another round." if env.caught else "Escaped. Press R to retry."
     cv2.destroyAllWindows()
