@@ -45,7 +45,7 @@ class FishingSim:
         self.fish_v = self.rng.uniform(-0.012, 0.012) * self.difficulty
         self.bar_y = 0.5
         self.bar_v = 0.0
-        self.progress = 0.18
+        self.progress = float(np.clip(self.effects.get("initial_progress", 0.18), 0.0, 1.0))
         self.steps = 0
         self.done = False
         self.caught = False
