@@ -134,7 +134,7 @@ These are **prototype rules**, not complete or verified reproductions of every r
 
 The simulator currently models one fish per round. It does not yet implement full boss fights, a complete live fish/reward pool, every mastery ability, or a complete end-to-end version of every rod's multi-stage passive.
 
-## 4. Visible-screen capture and manual demonstration recorder
+## 4. Visible-screen capture and video learning
 
 These tools work with pixels from a user-selected visible desktop region. They are separate from the synthetic visual simulator.
 
@@ -158,32 +158,38 @@ Adjust the HSV trackbars and press **S** to save the bounds to
 `config/vision_thresholds.json`. These are reusable pixel thresholds, not a trained Fisch
 detector; lighting, UI themes and effects may require recalibration.
 
-Record examples while playing manually:
+### Video Watch & Learn
+
+Run the live recorder while playing Fisch manually:
 
 ```powershell
-python -m real_game.record
+python -m real_game.live_learning
 ```
 
-Select the same region, then use the preview window's keys:
+Select a rectangle around the fishing minigame. FischAI observes only left mouse button
+presses that begin inside that rectangle and records a short MP4 clip for each action. Each
+clip includes a short pre-action lead-in, the press/hold and release, and a short post-action
+tail. Quick clicks are labelled **TAP**; sustained presses are labelled **HOLD**. The release
+is visible in the clip and its duration is stored in the CSV metadata.
 
-- **1**: label the frame HOLD
-- **2**: label the frame TAP
-- **3**: label the frame RELEASE
-- **S**: skip
-- **Q**: stop recording
+Videos are stored in `%LOCALAPPDATA%\\FischAI\\dataset\\clips\\` on Windows, with
+`clips.csv` containing their labels and timing metadata. An experimental temporal k-NN
+classifier is retrained after enough clips from both action types have been collected; its
+model is stored locally at `%LOCALAPPDATA%\\FischAI\\models\\video_action_knn.json`.
+The classifier only learns to distinguish the recorded TAP/HOLD examples from video
+sequences. It is not yet a fish/bar detector, a fishing strategy, or a live-game controller.
 
-Images and labels are written to `datasets/fisch_demos/` (`frames/` and `labels.csv`). Labels are supplied by the person recording; they are not automatically inferred.
+The recorder does not save standalone screenshot files, record keyboard input, observe
+right/middle mouse buttons, or capture clicks that start outside the selected rectangle.
+It does not send gameplay input. Videos and models remain on that PC and are not uploaded
+to GitHub. Keep the selected rectangle limited to the Fisch UI.
 
-Train a first supervised action classifier from those labelled screenshots:
+The recorder can be stopped with **Q** or **Escape** while its preview is focused. You can
+adjust the recording rate with `--fps` (default 8, allowed 2–30).
 
-```powershell
-python -m real_game.demonstrations train
-python -m real_game.demonstrations predict --image "datasets/fisch_demos/frames/example.png"
-```
-
-This uses downsampled grayscale and edge features, HSV colour histograms and a k-nearest-neighbour classifier. It predicts HOLD, TAP or RELEASE labels; it is an experimental baseline, not yet connected to a live control loop.
-
-The current screen tools do not yet reliably identify the real Fisch catch bar or fish, or send gameplay input. The visual Q-learning model is trained on the project's own synthetic minigame, not on live-game screenshots.
+The current screen tools do not yet reliably identify the real Fisch catch bar or fish, or
+send gameplay input. The visual Q-learning model is trained on the project's own synthetic
+minigame, not on live-game videos.
 
 ## Rod catalogue
 
@@ -242,6 +248,9 @@ Open port **8765** from the Ports panel in Codespaces. You can also run the test
 A packaged Windows build is produced by GitHub Actions. See [BUILD_WINDOWS.md](BUILD_WINDOWS.md) for download instructions. The build bundles Python and the runtime dependencies, so the target Windows PC does not need Python installed. The current app launches the experimental visible-screen preview only; it is not a trained Fisch detector and does not send gameplay input.
 
 
-### Live Learning 2.0 — Watch & Learn
+### Video Learning 3.0
 
-The packaged Windows app watches a selected visible Fisch UI rectangle and automatically associates screenshots with observed **left mouse button** actions. Quick clicks become TAP examples; sustained presses produce HOLD examples while held and a RELEASE example on button-up. It does not record keyboard input, other mouse buttons, or clicks outside the selected rectangle. It does not send gameplay input. The local k-NN classifier retrains as examples are collected, but it is still an experimental baseline and does not yet reliably understand Fisch's fish/bar/progress UI. See [BUILD_WINDOWS.md](BUILD_WINDOWS.md) for setup and limitations.
+The Windows app now records short MP4 clips around left-mouse fishing actions in the selected
+visible Fisch region. It stores video clips and a CSV manifest locally, then trains an
+experimental temporal video classifier once it has enough TAP and HOLD examples. See
+[BUILD_WINDOWS.md](BUILD_WINDOWS.md) for setup, storage and limitations.
