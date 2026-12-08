@@ -308,6 +308,8 @@ def modeled_effect_summary(effects: dict[str, Any]) -> list[str]:
         summary.append("perfect-catch mutation proc")
     if effects.get("harpoon_volley"):
         summary.append("harpoon volleys and weight bonus")
+    if effects.get("falling_collectibles"):
+        summary.append("visible falling " + effects["falling_collectibles"].get("label", "passive objects"))
     if effects.get("blaze_stages"):
         summary.append("perfect-catch Blaze stages")
     if effects.get("day_night_progress"):
