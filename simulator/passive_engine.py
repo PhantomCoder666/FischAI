@@ -167,7 +167,7 @@ class PassiveEngine:
                     self.event = None
                     self.next_event = self._delay(elapsed)
                 else:
-                    result["progress"] += .09 if kind == "charge" else .04
+                    result["progress"] += .09 if kind == "charge" else (.03 if kind == "zodiac" else .04)
                     result["status"] = f"{kind.replace('_', ' ').title()} successful!"
                     self.event = None
                     self.next_event = self._delay(elapsed)
