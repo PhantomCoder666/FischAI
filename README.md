@@ -116,7 +116,7 @@ The model is saved to `models/vision_fishing_agent.json`. Increase difficulty wi
 The visual simulator has a shared event scheduler for timed rod abilities. The
 current event registry covers:
 
-- **Player-timed events:** Record Breaker rhythm checks and Flowstate energy;
+- **Player-timed events:** Record Breaker rhythm checks and Flowstate energy; Stellarwave Melody Zodiac sign prompts;
   Oppressor's two-stage parry; Black Fairy's Soul Judgement; Apollo's Sunshot
   charge action; Ancient Idol state prompt; and Rod of the Eternal King's
   escort prompt.
@@ -144,7 +144,7 @@ python -m real_game.simulator play --rod "Halibut Harpoon"
 **Accuracy note:** this is broad simulator coverage, not a claim that every
 Fisch rod passive is now an exact recreation. Some effects are approximations,
 and complex mechanics still need work: Stellarwave Melody's Zodiac Wheel,
-mastery-specific bonuses, some cross-catch counters and reward tables, weather
+mastery-specific bonuses, some cross-catch counters and reward tables (including fully materializing extra fish), weather
 and location conditions, extra-fish selection from the live pool, and
 multi-stage boss encounters. The simulator is an offline Fisch-style model;
 it does not connect to Roblox. Tests are in `tests/test_passive_engine.py`
