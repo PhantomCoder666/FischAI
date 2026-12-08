@@ -408,18 +408,27 @@ class VisionQLearner:
         temporary.replace(path)
 
     @classmethod
-    def load(cls, path: Path):
+    def load(cls, path: Path, seed: int = 7):
         data = json.loads(path.read_text(encoding="utf-8"))
         if data.get("algorithm") != "vision-tabular-q-learning":
             raise ValueError("File is not a supported vision fishing policy")
+        if data.get("format") not in (1, 2):
+            raise ValueError("Unsupported vision policy format")
         if data.get("actions") != list(ACTIONS):
             raise ValueError("Saved vision policy action set does not match this version")
-        model = cls()
+        model = cls(seed)
         q_values = {}
         for key, values in data.get("q", {}).items():
             if not isinstance(values, list) or len(values) != len(ACTIONS):
                 raise ValueError(f"Invalid Q-values for state {key!r}")
-            q_values[str(key)] = [float(value) for value in values]
+            # Format 1 states had only error and progress bins. Map them to
+            # the new state with all detector flags set to their old defaults.
+            state = str(key)
+            if len(state.split(",")) == 2:
+                state = f"{state},0,0,0"
+            elif len(state.split(",")) != 5:
+                raise ValueError(f"Invalid vision state key {key!r}")
+            q_values[state] = [float(value) for value in values]
         model.q = q_values
         return model, int(data.get("episodes", 0))
 
@@ -432,7 +441,7 @@ def train(episodes: int, output: Path, seed: int = 7, rod_name: str = "Heaven's 
         raise ValueError("checkpoint_every must be at least 1")
     previous_episodes = 0
     if resume and output.exists():
-        model, previous_episodes = VisionQLearner.load(output)
+        model, previous_episodes = VisionQLearner.load(output, seed=seed)
         print(f"Resumed visual policy after {previous_episodes} episodes.")
     else:
         model = VisionQLearner(seed)
