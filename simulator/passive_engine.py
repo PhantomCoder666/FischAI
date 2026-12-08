@@ -54,6 +54,8 @@ class PassiveEngine:
         self.locked_until = 0.0
         self.successful_parries = 0
         self.missed_parries = 0
+        self.zodiac_signs = 0
+        self.zodiac_complete = False
         self.progress_multiplier = 1.0
         self.control_multiplier = 1.0
         self.penalty_until = 0.0
@@ -73,6 +75,8 @@ class PassiveEngine:
         self.locked_until = 0.0
         self.successful_parries = 0
         self.missed_parries = 0
+        self.zodiac_signs = 0
+        self.zodiac_complete = False
         self.progress_multiplier = 1.0
         self.control_multiplier = 1.0
         self.penalty_until = 0.0
@@ -119,7 +123,8 @@ class PassiveEngine:
                     result["stun_seconds"] = float(cfg["stun"])
             self.next_event = self._delay(elapsed)
 
-        if self.event is None and cfg.get("event") and elapsed >= self.next_event:
+        if (self.event is None and cfg.get("event") and elapsed >= self.next_event
+                and not (cfg.get("event") == "zodiac" and self.zodiac_complete)):
             kind = str(cfg["event"])
             self.event = {"kind": kind, "target": self.rng.uniform(.18, .82),
                           "expires": elapsed + float(cfg.get("window", 2.5)), "stage": 1}
@@ -166,8 +171,23 @@ class PassiveEngine:
                     result["status"] = "SOUL JUDGEMENT HIT!"
                     self.event = None
                     self.next_event = self._delay(elapsed)
+                elif kind == "zodiac":
+                    self.zodiac_signs = min(12, self.zodiac_signs + 1)
+                    result["progress"] += .03
+                    result["zodiac_signs"] = self.zodiac_signs
+                    result["status"] = f"ZODIAC SIGN {self.zodiac_signs}/12!"
+                    if self.zodiac_signs in (4, 8):
+                        result["status"] += " — CONSTELLATION MILESTONE!"
+                    if self.zodiac_signs >= 12:
+                        self.zodiac_complete = True
+                        result["extra_catch"] = True
+                        result["sparkling_bonus"] = .10
+                        result["stellar_status_seconds"] = 120.0
+                        result["status"] += " — STELLARWAVE COMPLETE!"
+                    self.event = None
+                    self.next_event = self._delay(elapsed)
                 else:
-                    result["progress"] += .09 if kind == "charge" else (.03 if kind == "zodiac" else .04)
+                    result["progress"] += .09 if kind == "charge" else .04
                     result["status"] = f"{kind.replace('_', ' ').title()} successful!"
                     self.event = None
                     self.next_event = self._delay(elapsed)
@@ -181,6 +201,7 @@ class PassiveEngine:
             result["progress_multiplier"] = 1.5
         result["event"] = dict(self.event) if self.event else None
         result["energy"] = self.energy
+        result["zodiac_signs"] = self.zodiac_signs
         result["progress_multiplier"] = max(float(result["progress_multiplier"]), self.progress_multiplier)
         result["control_multiplier"] = self.control_multiplier
         return result
