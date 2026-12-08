@@ -66,8 +66,16 @@ class PassiveEngine:
         return elapsed + self.rng.uniform(float(cfg.get("cadence_min", 5)), float(cfg.get("cadence_max", 10)))
 
     def start_round(self) -> None:
+        """Reset all per-catch state so one fish cannot leak buffs into the next."""
         self.event = None
         self.last_status = ""
+        self.energy = 0
+        self.locked_until = 0.0
+        self.successful_parries = 0
+        self.missed_parries = 0
+        self.progress_multiplier = 1.0
+        self.control_multiplier = 1.0
+        self.penalty_until = 0.0
         self.next_event = 0.0
         if not self.config:
             return
@@ -85,7 +93,7 @@ class PassiveEngine:
         if not cfg:
             return result
 
-        if self.event and elapsed > self.event["expires"]:
+        if self.event and elapsed >= self.event["expires"]:
             kind = self.event["kind"]
             self.event = None
             if kind == "parry":
@@ -121,7 +129,8 @@ class PassiveEngine:
                 "judgement": "SOUL JUDGEMENT — align and press F",
                 "charge": "SUNSHOT CHARGE — align and press F",
                 "idol": "IDOL'S JUDGEMENT — align and press F",
-                "royal_escort": "ROYAL ESCORT — align and press F",\n                "zodiac": "ZODIAC SIGN — align and press F",
+                "royal_escort": "ROYAL ESCORT — align and press F",
+                "zodiac": "ZODIAC SIGN — align and press F",
             }.get(kind, "SPECIAL EVENT — press F")
 
         if special and self.event:
@@ -163,10 +172,9 @@ class PassiveEngine:
                     self.event = None
                     self.next_event = self._delay(elapsed)
             else:
-                result["status"] = "Special missed — align with the pink marker"
-            if self.event is event and event["kind"] != "parry":
-                self.event = None
-                self.next_event = self._delay(elapsed)
+                # A mistimed press does not erase the prompt; the player can
+                # realign and retry until the event's expiry window closes.
+                result["status"] = "Not aligned — realign and retry before the timer ends"
 
         if elapsed < self.locked_until:
             result["status"] = (result["status"] + " | LOCKED IN").strip(" |")
