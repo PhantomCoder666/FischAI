@@ -178,3 +178,28 @@ Tests are a development aid, not proof that the simulator matches Fisch. The pro
 ## Safety and scope
 
 FischAI is for offline experimentation and learning. It uses visible screenshots and manually recorded examples; it does not read game memory, extract game code, bypass anti-cheat, or automate the live Roblox client.
+
+## Run in GitHub Codespaces
+
+Open the repository on GitHub, choose **Code → Codespaces → Create codespace on main**, and wait for the dev container to finish setup. The `.devcontainer/devcontainer.json` configuration installs Python 3.11, creates `.venv`, and installs `requirements.txt` automatically.
+
+Run the headless simulator from the Codespaces terminal:
+
+```bash
+.venv/bin/python main.py train --episodes 10000 --mixed-rods
+```
+
+Start the browser dashboard on a forwarded port:
+
+```bash
+.venv/bin/python main.py dashboard --host 0.0.0.0 --port 8765
+```
+
+Open port **8765** from the Ports panel in Codespaces. You can also run the tests:
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+**Codespaces limitation:** a standard Codespace is a headless Linux container, not your Windows desktop. The headless trainer and browser dashboard work there, but OpenCV windows (`real_game.simulator`, `real_game.screen`, and `real_game.record`) need a graphical desktop and are not directly viewable in the normal Codespaces terminal. The screen-capture tool also captures the Codespace's environment, not your separate local PC display. Use those desktop tools locally on your computer.
+
