@@ -48,6 +48,8 @@ class FishingSim:
     def reset(self):
         self.fish_y = self.rng.uniform(0.25, 0.75)
         self.fish_v = self.rng.uniform(-0.012, 0.012) * self.difficulty
+        self.is_day = self.rng.random() < 0.5
+        self.weather = self.rng.choice(("clear", "rain", "windy", "rainbow", "aurora"))
         self.fish_stun_steps = 0
         self.bar_y = 0.5
         self.bar_v = 0.0
@@ -136,7 +138,11 @@ class FishingSim:
             if self.passive_hits >= int(falling["weight_threshold"]):
                 self.passive_weight_multiplier = float(falling.get("weight_multiplier", 1.0))
 
-        passive = self.passive_engine.tick(elapsed, self.bar_y, special=special)
+        passive = self.passive_engine.tick(
+            elapsed, self.bar_y, special=special,
+            conditions={"night": not self.is_day, "day": self.is_day,
+                        "rainbow": self.weather == "rainbow"},
+        )
         self.passive_event = passive.get("event")
         self.passive_status = passive.get("status", "")
         self.progress = float(np.clip(self.progress + float(passive.get("progress", 0.0)), 0, 1))
@@ -172,9 +178,23 @@ class FishingSim:
 
         inside = abs(self.fish_y - self.bar_y) <= self.current_control / 2 + 0.018
         self.last_inside = inside
-        speed = (1.0 + float(self.effects.get("progress_speed", 0.0))) * getattr(self, "passive_progress_multiplier", 1.0)
+        speed = 1.0 + float(self.effects.get("progress_speed", 0.0))
+        speed += float(self.effects.get("day_night_progress", {}).get("day" if self.is_day else "night", 0.0))
+        for conditional in self.effects.get("conditional_progress_speed", []):
+            condition = str(conditional["condition"])
+            if (condition == "night" and not self.is_day) or (condition == "daytime" and self.is_day) or (
+                    "rainbow" in condition and self.weather == "rainbow"):
+                speed += float(conditional["amount"])
+        speed *= getattr(self, "passive_progress_multiplier", 1.0)
         gain = (0.0065 if inside else -0.0045) * self.difficulty**0.15 * speed
         for i, item in enumerate(self.effects.get("periodic_progress", [])):
+            condition = item.get("condition")
+            if condition == "night" and self.is_day:
+                continue
+            if condition == "daytime" and not self.is_day:
+                continue
+            if condition and "rainbow" in str(condition) and self.weather != "rainbow":
+                continue
             if elapsed >= self.next_passive_ticks[i]:
                 if self.rng.random() <= float(item.get("chance", 1.0)):
                     gain += float(item["amount"])
@@ -190,8 +210,22 @@ class FishingSim:
             # priority over the rod's ordinary end-of-catch mutation roll.
             if not self.catch_mutation:
                 for mutation in self.effects.get("mutations", []):
-                    if self.rng.random() < float(mutation["chance"]):
-                        self.catch_mutation = mutation["name"]
+                    chance = float(mutation["chance"])
+                    mutation_name = str(mutation["name"])
+                    conditional = self.effects.get("conditional_mutation_chances", {}).get(mutation_name)
+                    if conditional:
+                        condition = conditional["condition"]
+                        if (condition == "windy" and self.weather == "windy") or (
+                                condition == "clear" and self.weather == "clear"):
+                            chance = float(conditional["chance"])
+                    if mutation_name.casefold() == "solar" and self.rod.name.casefold() == "daybreaker rod" and self.is_day:
+                        chance = 0.50
+                    if mutation_name.casefold() == "aurora" and self.rod.name.casefold() == "aurora rod" and self.weather == "aurora":
+                        chance = 0.30
+                    if mutation_name.casefold() == "distraught" and not self.is_day:
+                        chance = float(self.effects.get("mutations_night_chance", {}).get("Distraught", chance))
+                    if self.rng.random() < chance:
+                        self.catch_mutation = mutation_name
                         break
             self.catch_weight = (
                 self.rng.uniform(1.0, 100.0)
