@@ -1,4 +1,4 @@
-# FischAI headless simulator
+# FischAI learning
 
 A small local environment for experimenting with fishing policies without connecting to Roblox. The current environment is a toy catch-bar task, not an exact recreation of Fisch's private game mechanics.
 
