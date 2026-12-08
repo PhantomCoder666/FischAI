@@ -18,13 +18,17 @@ IMAGE_SIZE = (64, 64)
 
 
 def extract_features(frame: np.ndarray) -> np.ndarray:
-    """Combine HOG shape features with a compact HSV colour histogram."""
+    """Combine downsampled grayscale/edge features with a compact HSV histogram."""
     if frame is None or frame.size == 0 or frame.ndim != 3 or frame.shape[2] != 3:
         raise ValueError("Expected a non-empty BGR screenshot")
     resized = cv2.resize(frame, IMAGE_SIZE, interpolation=cv2.INTER_AREA)
     gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY)
-    hog = cv2.HOGDescriptor((64, 64), (16, 16), (8, 8), (8, 8), 9)
-    shape_features = hog.compute(gray).reshape(-1)
+    small_gray = cv2.resize(gray, (32, 32), interpolation=cv2.INTER_AREA)
+    edges = cv2.Canny(small_gray, 50, 150)
+    shape_features = np.concatenate((
+        small_gray.astype(np.float32).reshape(-1) / 255.0,
+        edges.astype(np.float32).reshape(-1) / 255.0,
+    ))
     hsv = cv2.cvtColor(resized, cv2.COLOR_BGR2HSV)
     colour_histogram = cv2.calcHist([hsv], [0, 1, 2], None, [8, 4, 4],
                                     [0, 180, 0, 256, 0, 256]).reshape(-1)
