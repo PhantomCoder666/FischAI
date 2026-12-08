@@ -233,7 +233,8 @@ class FishingSim:
                 * self.passive_weight_multiplier
             )
         self.done = self.caught or self.progress <= 0.0 or self.steps >= 1800
-        reward = (0.008 if inside else -0.006) + (1.0 if self.caught else 0.0)
+        reward = ((0.008 if inside else -0.006) + (1.0 if self.caught else 0.0)
+                  + (1.0 if self.caught and self.passive_bonus_catch else 0.0))
         return self.observe_pixels(), reward, self.done
 
     def render(self, title: str = "FischAI Training Simulator", hint: str = "") -> np.ndarray:
