@@ -137,6 +137,7 @@ def run_live_learning(output: Path | None = None, monitor: int = 1, fps: int = 8
     press_time = 0.0
     release_time: float | None = None
     saved = 0
+    model_status = {"text": "WAITING FOR TAP + HOLD EXAMPLES", "clips": 0, "tap": 0, "hold": 0}
     new_file = not csv_path.exists()
 
     def on_click(px: int, py: int, button: mouse.Button, pressed: bool) -> None:
@@ -170,14 +171,32 @@ def run_live_learning(output: Path | None = None, monitor: int = 1, fps: int = 8
         handle.flush()
         saved += 1
         print(f"Saved {label} video clip ({duration:.2f}s, {len(frames)} frames).")
+        model_status["clips"] += 1
+        model_status["tap"] += int(label == "TAP")
+        model_status["hold"] += int(label == "HOLD")
         if train_video_model(dataset, model_path):
+            model_status["text"] = "MODEL UPDATED"
             print(f"Video model saved locally: {model_path}")
+        elif model_path.exists():
+            model_status["text"] = "COLLECTING MORE EXAMPLES"
+        else:
+            model_status["text"] = "NEEDS TAP + HOLD (4 CLIPS MIN)"
 
     print("FischAI Video Watch & Learn: play Fisch normally.")
     print("Select only the fishing minigame area; only left mouse actions inside it are recorded.")
     print(f"Recording at up to {fps} FPS with {PRE_ROLL_SECONDS:.2f}s before and {POST_ROLL_SECONDS:.2f}s after each action.")
     print("Quick click = TAP clip | sustained hold = HOLD clip (release is included).")
     print("Q or Escape in the preview quits. No keyboard input is recorded.")
+    if csv_path.exists():
+        with csv_path.open("r", newline="", encoding="utf-8") as existing:
+            for row in csv.DictReader(existing):
+                model_status["clips"] += 1
+                model_status["tap"] += int(str(row.get("label", "")).upper() == "TAP")
+                model_status["hold"] += int(str(row.get("label", "")).upper() == "HOLD")
+    if model_path.exists():
+        model_status["text"] = "MODEL LOADED - WILL UPDATE AS YOU FISH"
+    else:
+        model_status["text"] = "WAITING FOR FIRST TRAINING"
     print(f"Videos and labels are stored locally in: {dataset.resolve()}")
 
     listener = mouse.Listener(on_click=on_click)
@@ -228,8 +247,12 @@ def run_live_learning(output: Path | None = None, monitor: int = 1, fps: int = 8
                 preview = roi.copy()
                 cv2.putText(preview, f"Video learning | {state} | Q quit",
                             (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (40, 220, 40), 1)
-                cv2.putText(preview, f"Saved clips: {saved} | Left mouse only",
-                            (8, 44), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 210, 255), 1)
+                cv2.putText(preview, f"Session clips: {saved} | Total: {model_status['clips']}",
+                            (8, 44), cv2.FONT_HERSHEY_SIMPLEX, 0.43, (0, 210, 255), 1)
+                cv2.putText(preview, f"TAP: {model_status['tap']}  HOLD: {model_status['hold']}",
+                            (8, 64), cv2.FONT_HERSHEY_SIMPLEX, 0.43, (255, 220, 80), 1)
+                cv2.putText(preview, f"AI: {model_status['text']}",
+                            (8, 84), cv2.FONT_HERSHEY_SIMPLEX, 0.43, (80, 255, 120), 1)
                 cv2.imshow("FischAI Video Watch & Learn - selected Fisch region", preview)
                 key = cv2.waitKey(delay) & 0xFF
                 if key in (ord("q"), 27):
