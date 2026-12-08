@@ -59,7 +59,7 @@ def run_live_learning(output: Path | None = None, monitor: int = 1, fps: int = 8
             train(dataset, model_path)
             model_ready = True
         except (ValueError, OSError) as exc:
-            print(f\"Existing examples could not train the model yet: {exc}\")
+            print(f"Existing examples could not train the model yet: {exc}")
     saved = 0
     new_file = not csv_path.exists()
 
