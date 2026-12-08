@@ -79,8 +79,7 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
     # exact interval and amount are not lost in prose ordering.
     if name.casefold() == "astralhook rod":
         effects["progress_speed"] = 0.15
-        effects["periodic_progress"] = [{"interval_min": 1.2, "interval_max": 2.4,
-                                         "amount": 0.15, "label": "Falling Star"}]
+        effects["periodic_progress"] = []  # Rendered falling stars award this progress on collision.
         effects["astral_pool"] = {"after_catches": 15, "duration_seconds": 45,
                                   "chance_min": 0.75, "chance_max": 1.0,
                                   "mutation": "Astral", "multiplier": 3.0}
