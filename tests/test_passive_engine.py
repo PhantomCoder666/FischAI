@@ -44,6 +44,14 @@ class PassiveEngineTests(unittest.TestCase):
         self.assertAlmostEqual(hit["progress"], 0.55)
         self.assertEqual(hit["stun_seconds"], 4.0)
 
+    def test_automatic_passives_use_their_cadence_and_conditions(self):
+        engine = PassiveEngine("Dreambreaker", random.Random(1))
+        self.assertAlmostEqual(engine.next_event, 0.25)
+        daytime = engine.tick(0.25, 0.5, conditions={"night": False})
+        self.assertEqual(daytime["progress"], 0.0)
+        nighttime = engine.tick(0.50, 0.5, conditions={"night": True})
+        self.assertAlmostEqual(nighttime["progress"], 0.05)
+
     def test_other_rod_event_rules_are_registered(self):
         expected = {
             "Trident Rod", "Nates Blade", "Breeze Caster", "Dreambreaker",
