@@ -44,7 +44,7 @@ class FishingEnvironment:
         self.effects = self.rod.passive_effects or effects_for_rod(self.rod.name, self.rod.passive, self.rod.passive_status)
         self.reset()
 
-    def reset(self) -> dict[str, float | bool | str]:
+    def reset(self) -> dict[str, float | int | bool | str]:
         self.fish_position = self.rng.uniform(0.25, 0.75)
         self.fish_velocity = self.rng.uniform(-0.012, 0.012)
         self.is_day = self.rng.random() < 0.5
@@ -92,7 +92,7 @@ class FishingEnvironment:
         self.last_catch_value = 0.0
         return self.observe()
 
-    def observe(self) -> dict[str, float | bool | str]:
+    def observe(self) -> dict[str, float | int | bool | str]:
         observation = {
             "fish_position": self.fish_position,
             "fish_velocity": self.fish_velocity,
@@ -114,7 +114,7 @@ class FishingEnvironment:
             observation["passive_charge"] = self.passive_charge
         return observation
 
-    def step(self, action: float) -> tuple[dict[str, float | bool | str], float, bool]:
+    def step(self, action: float) -> tuple[dict[str, float | int | bool | str], float, bool]:
         """Move the bar with an action in [-1, 1], return observation/reward/done."""
         if self.catch_completed or self.catch_failed:
             return self.observe(), 0.0, True
