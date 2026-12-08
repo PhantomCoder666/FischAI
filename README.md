@@ -81,10 +81,10 @@ python -m real_game.simulator play --rod "Halibut Harpoon"
 
 The selected rod's lure speed controls bite-wait time, control and resilience affect the catch-bar physics, and supported progress/mutation passives are applied in this prototype. An optional `--lure-speed 0.10` override remains available for experiments, but normally the rod's catalog value is used.
 
-Train the vision-based policy:
+Train the vision-based policy for a chosen rod:
 
 ```powershell
-python -m real_game.simulator train --episodes 100
+python -m real_game.simulator train --episodes 100 --rod "Steady Rod"
 ```
 
 Watch the trained policy (the AI detects the visible magenta shake prompt with OpenCV and presses Enter for each shake):
@@ -98,7 +98,7 @@ The model is saved to `models/vision_fishing_agent.json`. Increase difficulty wi
 
 ### Current limitations
 
-- The local rod catalogue currently has 144 entries (142 from the selected Fisch Wiki index plus Astralhook Rod and Halibut Harpoon). It is not the complete current in-game roster; check source links and update the catalogue as new rods are verified.
+- The local rod catalogue currently has 144 entries (142 from the selected Fisch Wiki index plus Astralhook Rod and Halibut Harpoon). This is the full local catalogue wired into the visual simulator, not a guarantee that it includes every rod currently in Fisch. Public rod databases report different totals depending on whether limited, removed, and unobtainable rods are included; check each entry's source link before treating the data as definitive.
 - The shake stage is a simplified prototype: it uses repeated Enter presses and a lure-stat-based bite wait, not verified timing or exact Fisch shake prompts.
 - Not every passive can be faithfully represented in this visual minigame. The existing headless simulator has a broader passive engine; this visual version applies the catch-bar effects it can model and shows the selected rod's full passive description.
 - This is a first visual prototype, not a frame-perfect Fisch replica.
