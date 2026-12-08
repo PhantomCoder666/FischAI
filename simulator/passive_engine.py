@@ -113,6 +113,7 @@ class PassiveEngine:
         if elapsed >= self.penalty_until:
             self.progress_multiplier = 1.0
             self.control_multiplier = 1.0
+        result["progress_multiplier"] = self.progress_multiplier
 
         # Timed automatic passives: no extra keypress is required.
         if cfg.get("auto") and elapsed >= self.next_event:
