@@ -92,15 +92,13 @@ def train(dataset: Path, output: Path) -> int:
     return int(len(samples))
 
 
-def predict(model_path: Path, image_path: Path) -> tuple[str, float]:
+def predict_frame(model_path: Path, frame: np.ndarray) -> tuple[str, float]:
+    """Predict a manually defined action label directly from a BGR frame."""
     if not model_path.exists():
         raise FileNotFoundError(f"Demonstration model not found: {model_path}")
     payload = json.loads(model_path.read_text(encoding="utf-8"))
     if payload.get("algorithm") != "numpy-knn-grayscale-edges-hsv":
         raise ValueError("Unsupported demonstration model")
-    frame = cv2.imread(str(image_path))
-    if frame is None:
-        raise FileNotFoundError(f"Could not read screenshot: {image_path}")
     features = extract_features(frame)
     if features.size != int(payload["feature_length"]):
         raise ValueError("Screenshot feature shape does not match the saved model")
@@ -121,6 +119,13 @@ def predict(model_path: Path, image_path: Path) -> tuple[str, float]:
     if label is None:
         raise ValueError(f"Model returned unknown action ID: {label_id}")
     return label, float(distances[best_index])
+
+
+def predict(model_path: Path, image_path: Path) -> tuple[str, float]:
+    frame = cv2.imread(str(image_path))
+    if frame is None:
+        raise FileNotFoundError(f"Could not read screenshot: {image_path}")
+    return predict_frame(model_path, frame)
 
 
 def main() -> None:
