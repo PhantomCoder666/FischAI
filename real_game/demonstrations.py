@@ -69,9 +69,12 @@ def train(dataset: Path, output: Path) -> int:
     samples, responses, counts = load_examples(dataset)
     if len(samples) < 2:
         raise ValueError("Record at least two labelled screenshots before training")
+    if len(np.unique(responses)) < 2:
+        raise ValueError("Label examples with at least two different actions before training")
     output.parent.mkdir(parents=True, exist_ok=True)
     neighbours = min(3, len(samples))
     classifier = cv2.ml.KNearest_create()
+    classifier.setIsClassifier(True)
     classifier.setDefaultK(neighbours)
     classifier.train(samples, cv2.ml.ROW_SAMPLE, responses)
     temporary_model = output.with_name(output.stem + ".tmp" + output.suffix)
