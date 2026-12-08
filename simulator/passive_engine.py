@@ -86,6 +86,10 @@ class PassiveEngine:
         cfg = self.config
         if "first" in cfg:
             self.next_event = float(cfg["first"])
+        elif cfg.get("auto"):
+            # Automatic passives begin after their own configured cadence,
+            # not the generic 3–8 second delay used by prompted events.
+            self.next_event = self._delay(0.0)
         else:
             self.next_event = self.rng.uniform(float(cfg.get("first_min", 3)), float(cfg.get("first_max", 8)))
 
