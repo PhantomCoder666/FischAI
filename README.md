@@ -63,14 +63,23 @@ Play the simulator yourself:
 python -m real_game.simulator play
 ```
 
-The round now starts with a bite wait, followed by a shake phase. Press **ENTER** for each shake prompt; after the required presses, the catch-bar minigame begins. During fishing, hold the **left mouse button** or **SPACE** to move the catch zone upward; release to move it downward. Press **Q** to quit. Press **R** after a round ends to restart.
+The round now starts with a bite wait, followed by a shake phase. Press **ENTER** for each shake prompt; after the required presses, the catch-bar minigame begins. During fishing, hold the **left mouse button** or **SPACE** to move the catch zone upward; release it to move downward. Press **Q** to quit. Press **R** after a round ends to restart.
 
-The default lure speed is 0.25. Try a lower value to wait longer for a bite, or a higher value to shorten the wait:
+The visual simulator now loads rod stats and passive descriptors from `simulator/rods.json`. List the available catalog entries:
 
 ```powershell
-python -m real_game.simulator play --lure-speed 0.10
-python -m real_game.simulator play --lure-speed 0.90
+python -m real_game.simulator rods
 ```
+
+Choose a rod by its exact catalog name:
+
+```powershell
+python -m real_game.simulator play --rod "Steady Rod"
+python -m real_game.simulator play --rod "Firefly Rod"
+python -m real_game.simulator play --rod "Halibut Harpoon"
+```
+
+The selected rod's lure speed controls bite-wait time, control and resilience affect the catch-bar physics, and supported progress/mutation passives are applied in this prototype. An optional `--lure-speed 0.10` override remains available for experiments, but normally the rod's catalog value is used.
 
 Train the vision-based policy:
 
@@ -81,15 +90,17 @@ python -m real_game.simulator train --episodes 100
 Watch the trained policy (the AI detects the visible magenta shake prompt with OpenCV and presses Enter for each shake):
 
 ```powershell
-python -m real_game.simulator ai
-python -m real_game.simulator ai --lure-speed 0.10
+python -m real_game.simulator ai --rod "Steady Rod"
+python -m real_game.simulator ai --rod "Firefly Rod"
 ```
 
 The model is saved to `models/vision_fishing_agent.json`. Increase difficulty with `--difficulty 1.5` when playing or watching the AI. Training is local and does not connect to Roblox or send game input.
 
 ### Current limitations
 
-- The shake stage is a simplified prototype: it uses repeated Enter presses and a configurable bite wait, not verified timing or exact Fisch shake prompts.
+- The local rod catalogue currently has 144 entries (142 from the selected Fisch Wiki index plus Astralhook Rod and Halibut Harpoon). It is not the complete current in-game roster; check source links and update the catalogue as new rods are verified.
+- The shake stage is a simplified prototype: it uses repeated Enter presses and a lure-stat-based bite wait, not verified timing or exact Fisch shake prompts.
+- Not every passive can be faithfully represented in this visual minigame. The existing headless simulator has a broader passive engine; this visual version applies the catch-bar effects it can model and shows the selected rod's full passive description.
 - This is a first visual prototype, not a frame-perfect Fisch replica.
 - The current agent is tabular Q-learning over OpenCV-detected fish/bar/progress positions; it is not a neural network or PyTorch model.
 - Boss challenge simulations, richer fish movement profiles, rod ability effects, and a CNN-based visual model are future stages.
