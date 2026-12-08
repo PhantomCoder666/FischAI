@@ -89,7 +89,8 @@ class PassiveEngine:
         else:
             self.next_event = self.rng.uniform(float(cfg.get("first_min", 3)), float(cfg.get("first_max", 8)))
 
-    def tick(self, elapsed: float, bar_y: float, special: bool = False) -> dict[str, Any]:
+    def tick(self, elapsed: float, bar_y: float, special: bool = False,
+             conditions: dict[str, bool] | None = None) -> dict[str, Any]:
         result: dict[str, Any] = {"progress": 0.0, "status": "", "event": None,
                                   "progress_multiplier": self.progress_multiplier,
                                   "control_multiplier": self.control_multiplier}
@@ -117,7 +118,9 @@ class PassiveEngine:
 
         # Timed automatic passives: no extra keypress is required.
         if cfg.get("auto") and elapsed >= self.next_event:
-            if self.rng.random() <= float(cfg.get("chance", 1.0)):
+            condition = cfg.get("condition")
+            condition_met = not condition or bool((conditions or {}).get(str(condition), False))
+            if condition_met and self.rng.random() <= float(cfg.get("chance", 1.0)):
                 result["progress"] += float(cfg.get("progress", 0.0))
                 result["status"] = f"{cfg['auto'].replace('_', ' ').title()} passive!"
                 if cfg.get("stun") and self.rng.random() <= float(cfg.get("stun_chance", 1.0)):
