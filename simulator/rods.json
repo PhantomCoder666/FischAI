@@ -1839,7 +1839,7 @@
     },
     {
       "name": "Stellarwave Melody",
-      "lure_speed": 12,
+      "lure_speed": 88,
       "luck": 244,
       "control": 0.1,
       "resilience": 30,
