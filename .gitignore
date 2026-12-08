@@ -5,3 +5,4 @@ config/vision_thresholds.json
 datasets/fisch_demos/
 models/*.tmp
 models/*.labels.json
+models/demonstration_knn.json
