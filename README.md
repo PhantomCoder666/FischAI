@@ -111,30 +111,41 @@ The model is saved to `models/vision_fishing_agent.json`. Increase difficulty wi
 `simulator/rods.json` contains the project's rod reference data and source links. Game balance and wiki details can change, so verify them in-game before relying on them.
 
 
-## Passive Engine 2.0 (new)
+## Passive Engine 2.0
 
-The visual simulator now has an event-driven passive engine with visible timed
-prompts and a dedicated **F** special-action key:
+The visual simulator has a shared event scheduler for timed rod abilities. The
+current event registry covers:
 
-- **Record Breaker**: rhythm-check prompts, timing/alignment hits, Flowstate
-  energy, and a temporary Locked In state at the energy threshold.
-- **Oppressor**: two-stage projectile parry prompts; missing a parry applies a
-  temporary control/progress penalty.
-- **Black Fairy**: Soul Judgement prompts; a successful aligned action grants
-  a large progress burst and a chance for Purgatorial.
+- **Player-timed events:** Record Breaker rhythm checks and Flowstate energy;
+  Oppressor's two-stage parry; Black Fairy's Soul Judgement; Apollo's Sunshot
+  charge action; Ancient Idol state prompt; and Rod of the Eternal King's
+  escort prompt.
+- **Automatic attack/progress events:** Trident Rod, Leviathan's Fang Rod,
+  Evil Pitchfork, Nates Blade, Breeze Caster, Dreambreaker, Free Spirit Rod,
+  Azure of Lagoon, Cerulean Fang Rod, Igneous Rupturer, Cryolash, Zeus's
+  Thundermaul, Treasure Rod, Poseidon Rod, Great Dreamer Rod, Kraken Rod,
+  Rod of the Forgotten Fang, Celestial Rod, Duskwire, and Scalding Hook.
+- **Existing visual events:** Astralhook falling stars and Halibut Harpoon
+  volleys remain in the visual simulator's falling-object system.
 
-Choose one with the normal rod command, for example:
+Use **F** for player-timed prompts. Automatic events trigger without a keypress.
+The existing catalogue parser also handles many ordinary mutation rolls,
+weight bonuses, progress-speed modifiers, and other basic effects.
+
+Example:
 
 ```powershell
 python -m real_game.simulator play --rod "Record Breaker"
-python -m real_game.simulator play --rod "Oppressor"
-python -m real_game.simulator play --rod "Black Fairy"
+python -m real_game.simulator play --rod "Breeze Caster"
+python -m real_game.simulator play --rod "Zeus's Thundermaul"
+python -m real_game.simulator play --rod "Halibut Harpoon"
 ```
 
-During the fishing phase, move the catch bar to the pink horizontal target and
-press **F** while the event is active. Event timings and some rewards are
-approximations for this original local simulator. The current engine does not
-yet model every mastery bonus, mutation table, slash/ghost effect, soul-orb
-cash reward, or cross-catch streak mechanic. Unit tests are in
-`tests/test_passive_engine.py`; they have been added but not executed in this
-environment.
+**Accuracy note:** this is broad simulator coverage, not a claim that every
+Fisch rod passive is now an exact recreation. Some effects are approximations,
+and complex mechanics still need work: Stellarwave Melody's Zodiac Wheel,
+mastery-specific bonuses, some cross-catch counters and reward tables, weather
+and location conditions, extra-fish selection from the live pool, and
+multi-stage boss encounters. The simulator is an offline Fisch-style model;
+it does not connect to Roblox. Tests are in `tests/test_passive_engine.py`
+and should be run locally with `python -m unittest discover -s tests`.
