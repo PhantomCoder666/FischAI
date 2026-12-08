@@ -62,78 +62,75 @@ def load_examples(dataset: Path) -> tuple[np.ndarray, np.ndarray, dict[str, int]
             counts[label] += 1
     if not features:
         raise ValueError("No usable labelled screenshots were found")
-    return np.vstack(features), np.asarray(targets, dtype=np.float32).reshape(-1, 1), counts
-
-
-def _metadata_path(model_path: Path) -> Path:
-    return model_path.with_suffix(".labels.json")
+    return np.vstack(features), np.asarray(targets, dtype=np.int64), counts
 
 
 def train(dataset: Path, output: Path) -> int:
-    samples, responses, counts = load_examples(dataset)
+    samples, targets, counts = load_examples(dataset)
     if len(samples) < 2:
         raise ValueError("Record at least two labelled screenshots before training")
-    if len(np.unique(responses)) < 2:
+    if len(np.unique(targets)) < 2:
         raise ValueError("Label examples with at least two different actions before training")
-    output.parent.mkdir(parents=True, exist_ok=True)
     neighbours = min(3, len(samples))
-    classifier = cv2.ml.KNearest_create()
-    classifier.setIsClassifier(True)
-    classifier.setDefaultK(neighbours)
-    classifier.train(samples, cv2.ml.ROW_SAMPLE, responses)
-    temporary_model = output.with_name(output.stem + ".tmp" + output.suffix)
-    classifier.save(str(temporary_model))
-    temporary_model.replace(output)
-    metadata = {
+    payload = {
         "format": 1,
-        "algorithm": "opencv-knn-hog-hsv",
+        "algorithm": "numpy-knn-grayscale-edges-hsv",
         "labels": {str(value): label for label, value in LABEL_TO_ID.items()},
         "sample_count": int(len(samples)),
         "neighbours": neighbours,
         "feature_length": int(samples.shape[1]),
         "class_counts": counts,
+        "samples": samples.tolist(),
+        "targets": targets.tolist(),
     }
-    metadata_path = _metadata_path(output)
-    temporary_metadata = metadata_path.with_name(metadata_path.name + ".tmp")
-    temporary_metadata.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-    temporary_metadata.replace(metadata_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    temporary = output.with_name(output.name + ".tmp")
+    temporary.write_text(json.dumps(payload), encoding="utf-8")
+    temporary.replace(output)
     print(f"Trained on {len(samples)} screenshots: {counts}")
     print(f"Saved demonstration classifier to {output}")
     return int(len(samples))
 
 
 def predict(model_path: Path, image_path: Path) -> tuple[str, float]:
-    metadata_path = _metadata_path(model_path)
-    if not model_path.exists() or not metadata_path.exists():
-        raise FileNotFoundError("Model or its .labels.json metadata file is missing")
-    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    if metadata.get("algorithm") != "opencv-knn-hog-hsv":
+    if not model_path.exists():
+        raise FileNotFoundError(f"Demonstration model not found: {model_path}")
+    payload = json.loads(model_path.read_text(encoding="utf-8"))
+    if payload.get("algorithm") != "numpy-knn-grayscale-edges-hsv":
         raise ValueError("Unsupported demonstration model")
     frame = cv2.imread(str(image_path))
     if frame is None:
         raise FileNotFoundError(f"Could not read screenshot: {image_path}")
-    features = extract_features(frame).reshape(1, -1)
-    if features.shape[1] != int(metadata["feature_length"]):
+    features = extract_features(frame)
+    if features.size != int(payload["feature_length"]):
         raise ValueError("Screenshot feature shape does not match the saved model")
-    classifier = cv2.ml.KNearest_load(str(model_path))
-    _, results, _, distances = classifier.findNearest(
-        features, int(metadata["neighbours"]))
-    label_id = str(int(round(float(results[0, 0]))))
-    label = metadata["labels"].get(label_id)
+    samples = np.asarray(payload["samples"], dtype=np.float32)
+    targets = np.asarray(payload["targets"], dtype=np.int64)
+    if samples.ndim != 2 or samples.shape[1] != features.size or len(samples) != len(targets):
+        raise ValueError("Saved demonstration samples are malformed")
+    distances = np.sum((samples - features.reshape(1, -1)) ** 2, axis=1)
+    k = min(int(payload["neighbours"]), len(samples))
+    nearest = np.argpartition(distances, k - 1)[:k]
+    neighbour_labels = targets[nearest]
+    votes = np.bincount(neighbour_labels, minlength=len(LABEL_TO_ID))
+    winners = np.flatnonzero(votes == votes.max())
+    eligible = nearest[np.isin(neighbour_labels, winners)]
+    best_index = int(eligible[np.argmin(distances[eligible])])
+    label_id = str(int(targets[best_index]))
+    label = payload["labels"].get(label_id)
     if label is None:
         raise ValueError(f"Model returned unknown action ID: {label_id}")
-    distance = float(distances[0, 0])
-    return label, distance
+    return label, float(distances[best_index])
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Learn from manually labelled fishing screenshots")
     sub = parser.add_subparsers(dest="command", required=True)
-    p_train = sub.add_parser("train", help="train a k-nearest-neighbour action classifier")
+    p_train = sub.add_parser("train", help="train a NumPy k-nearest-neighbour action classifier")
     p_train.add_argument("--dataset", type=Path, default=Path("datasets/fisch_demos"))
-    p_train.add_argument("--output", type=Path, default=Path("models/demonstration_knn.yml"))
+    p_train.add_argument("--output", type=Path, default=Path("models/demonstration_knn.json"))
     p_predict = sub.add_parser("predict", help="predict a label for one screenshot")
-    p_predict.add_argument("--model", type=Path, default=Path("models/demonstration_knn.yml"))
+    p_predict.add_argument("--model", type=Path, default=Path("models/demonstration_knn.json"))
     p_predict.add_argument("--image", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "train":
