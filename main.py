@@ -15,6 +15,8 @@ MODEL_PATH = Path("models/fishing_agent.json")
 
 
 def train(args: argparse.Namespace) -> None:
+    if args.episodes < 1:
+        raise ValueError("--episodes must be at least 1")
     if args.checkpoint_every < 1:
         raise ValueError("--checkpoint-every must be at least 1")
     if args.report_every < 1:
