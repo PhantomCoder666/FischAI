@@ -28,7 +28,7 @@ jobs:
         run: >-
           python -m PyInstaller --noconfirm --clean --windowed --onedir
           --name FischAI --collect-all cv2 --collect-all mss
-          --collect-all numpy --collect-all pynput fischai_app.py
+          --collect-all numpy --collect-all pynput --collect-all keyring fischai_app.py
 
       - name: Package the app
         shell: pwsh
