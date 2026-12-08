@@ -47,6 +47,7 @@ class PassiveEngine:
         self.progress_multiplier = 1.0
         self.control_multiplier = 1.0
         self.stun_until = 0.0
+        self.penalty_until = 0.0
         self.start_round()
 
     def start_round(self) -> None:
@@ -78,11 +79,20 @@ class PassiveEngine:
                 self.progress_multiplier = float(cfg["miss_progress_multiplier"])
                 self.control_multiplier = float(cfg["miss_control_multiplier"])
                 self.stun_until = elapsed + 2.0
+                self.penalty_until = elapsed + 2.0
                 result["status"] = "Parry missed: temporary penalty"
             elif kind == "judgement":
                 result["status"] = "Soul Judgement missed"
             else:
                 result["status"] = "Rhythm check missed"
+            if kind == "rhythm":
+                self.next_event = elapsed + float(cfg["interval"])
+            else:
+                self.next_event = elapsed + self.rng.uniform(float(cfg["interval_min"]), float(cfg["interval_max"]))
+
+        if elapsed >= self.penalty_until:
+            self.progress_multiplier = 1.0
+            self.control_multiplier = 1.0
 
         if self.event is None and elapsed >= self.next_event:
             kind = cfg["event"]
