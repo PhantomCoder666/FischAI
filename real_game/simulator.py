@@ -97,6 +97,9 @@ class FishingSim:
                 if self.shakes_done >= self.shakes_required:
                     self.phase = "FISHING"
             return self.observe_pixels(), 0.0, False
+        if self.stellar_status_steps > 0:
+            self.stellar_status_steps -= 1
+
         # Holding moves the control zone upward; releasing lets it drift down.
         target_accel = -0.0032 if action == 1 else 0.0022
         damping = 0.78 + self.resilience * 0.16
@@ -274,6 +277,9 @@ class FishingSim:
         if self.passive_sparkling_bonus:
             cv2.putText(frame, f"Sparkling bonus: +{self.passive_sparkling_bonus:.0%}",
                         (690, 510), cv2.FONT_HERSHEY_SIMPLEX, 0.43, (190, 220, 255), 1)
+        if self.stellar_status_steps > 0:
+            cv2.putText(frame, f"Stellar Status: {self.stellar_status_steps / 60:.0f}s",
+                        (690, 535), cv2.FONT_HERSHEY_SIMPLEX, 0.43, (190, 220, 255), 1)
 
         # Progress meter.
         px, py, pw, ph = 650, 155, 34, 300
