@@ -232,6 +232,10 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
                                     {"name": "Serene", "chance": 0.03, "multiplier": 8.5}]
     if name.casefold() == "the lost rod":
         effects["lost_mutation_window"] = {"catches": 2, "mutation": "Lost", "chance": 0.36}
+    if name.casefold() == "black fairy":
+        effects["soul_orbs"] = {"chance": 0.45, "count_min": 1, "count_max": 4,
+                                "value_fraction": 0.25, "purgatorial_count": 4}
+        effects["notes"].append("Soul-orb chance and value are local simulator approximations; mastery buffs are not modeled.")
     if name.casefold() == "vineweaver rod":
         effects["progress_speed"] += 0.10
         effects["notes"].append("The +10% forced-progress speed is approximated as +10% simulator progress speed.")
@@ -281,7 +285,7 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
         bool(effects.get("riptide_tide")), bool(effects.get("lucid_clone")), bool(effects.get("ignores_time_preference")),
         bool(effects.get("initial_progress")), bool(effects.get("input_charge")), bool(effects.get("multi_catch")),
         bool(effects.get("royal_escort")), bool(effects.get("meg_cycle")), bool(effects.get("cash_swing")),
-        bool(effects.get("lost_mutation_window")),
+        bool(effects.get("lost_mutation_window")), bool(effects.get("soul_orbs")),
         bool(effects.get("toxin_stacks")), bool(effects.get("thunder_charge")),
     ))
     if not has_runtime_effect:
