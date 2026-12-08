@@ -403,6 +403,18 @@ class FishingEnvironment:
                     else:
                         value *= mutation["multiplier"]
                     self.catch_mutations.append(mutation["name"])
+        lost_window = self.effects.get("lost_mutation_window")
+        if lost_window:
+            remaining = int(self.passive_session.get("lost_catches_remaining", 0))
+            if self.catch_perfect:
+                remaining = max(remaining, int(lost_window["catches"]))
+            if remaining > 0:
+                if self.rng.random() < float(lost_window["chance"]):
+                    self.catch_mutations.append(str(lost_window["mutation"]))
+                    value *= float(lost_window.get("multiplier", 1.0))
+                    self.passive_events.append("The Lost Rod: Lost mutation roll")
+                remaining -= 1
+            self.passive_session["lost_catches_remaining"] = remaining
         if riptide and self.catch_perfect:
             charge = int(self.passive_session.get("riptide_perfect_catches", 0)) + 1
             if charge >= int(riptide["perfect_catches"]):
