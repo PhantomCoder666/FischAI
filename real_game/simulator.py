@@ -64,9 +64,9 @@ class FishingSim:
         self.next_falling_event = 0.0
         falling = self.effects.get("falling_collectibles")
         if falling:
-            self.next_falling_event = self.rng.uniform(
+            self.next_falling_event = (0.0 if falling.get("start_immediately") else self.rng.uniform(
                 float(falling.get("interval_min", falling.get("interval", 1.0))),
-                float(falling.get("interval_max", falling.get("interval", 1.0))))
+                float(falling.get("interval_max", falling.get("interval", 1.0)))))
         self.shakes_required = self.rng.randint(3, 5)
         self.shakes_done = 0
         return self.observe_pixels()
