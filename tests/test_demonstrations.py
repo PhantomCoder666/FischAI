@@ -41,7 +41,7 @@ class DemonstrationLearningTests(unittest.TestCase):
                 writer.writerow(["image", "label", "timestamp"])
                 writer.writerows(rows)
 
-            model_path = root / "demo.yml"
+            model_path = root / "demo.json"
             self.assertEqual(train(root, model_path), 6)
             label, distance = predict(model_path, frames / "hold_0.png")
             self.assertEqual(label, "HOLD")
