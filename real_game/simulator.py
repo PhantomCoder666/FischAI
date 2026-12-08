@@ -271,12 +271,12 @@ class VisionQLearner:
         return model, int(data.get("episodes", 0))
 
 
-def train(episodes: int, output: Path, seed: int = 7):
+def train(episodes: int, output: Path, seed: int = 7, rod_name: str = "Heaven's Rod"):
     model = VisionQLearner(seed)
     wins = 0
     for episode in range(1, episodes + 1):
         difficulty = random.Random(seed + episode).uniform(0.7, 1.8)
-        env = FishingSim(seed=seed + episode, difficulty=difficulty)
+        env = FishingSim(seed=seed + episode, difficulty=difficulty, rod_name=rod_name)
         # Train the catch-bar policy separately; the visible shake prompt is
         # handled by the Enter action in play/AI mode.
         env.phase = "FISHING"
@@ -291,7 +291,7 @@ def train(episodes: int, output: Path, seed: int = 7):
         if episode % max(1, episodes // 10) == 0 or episode == episodes:
             print(f"episode {episode}/{episodes} | catch rate so far {wins / episode:.1%} | states {len(model.q)}")
     model.save(output, episodes)
-    print(f"Saved vision-based policy: {output}")
+    print(f"Saved vision-based policy: {output} (trained with {rod_name})")
 
 
 def play(model_path: Path | None, difficulty: float, human: bool, rod_name: str,
@@ -358,6 +358,7 @@ def main():
     p_train.add_argument("--episodes", type=int, default=100)
     p_train.add_argument("--seed", type=int, default=7)
     p_train.add_argument("--model", type=Path, default=Path("models/vision_fishing_agent.json"))
+    p_train.add_argument("--rod", default="Heaven's Rod", help="rod used for catch-bar training")
     p_play = sub.add_parser("play", help="play the visual simulator yourself")
     p_play.add_argument("--difficulty", type=float, default=1.0)
     p_play.add_argument("--rod", default="Heaven's Rod", help="exact rod name from simulator/rods.json")
@@ -372,7 +373,7 @@ def main():
     sub.add_parser("rods", help="list every rod in the local catalog")
     args = parser.parse_args()
     if args.command == "train":
-        train(args.episodes, args.model, args.seed)
+        train(args.episodes, args.model, args.seed, args.rod)
     elif args.command == "play":
         play(None, args.difficulty, True, args.rod, args.lure_speed)
     elif args.command == "ai":
