@@ -46,6 +46,23 @@ class PassiveEngineTests(unittest.TestCase):
         self.assertEqual(first["event"]["kind"], "zodiac")
         hit = engine.tick(2.1, first["event"]["target"], special=True)
         self.assertAlmostEqual(hit["progress"], 0.03)
+        self.assertEqual(hit["zodiac_signs"], 1)
+
+    def test_stellarwave_completes_twelve_signs_and_awards_final_rewards(self):
+        engine = PassiveEngine("Stellarwave Melody", random.Random(14))
+        elapsed = 1.5
+        final = None
+        for _ in range(12):
+            prompt = engine.tick(elapsed, 0.5)
+            self.assertEqual(prompt["event"]["kind"], "zodiac")
+            final = engine.tick(elapsed + 0.1, prompt["event"]["target"], special=True)
+            elapsed += 1.6
+        self.assertEqual(final["zodiac_signs"], 12)
+        self.assertTrue(final["extra_catch"])
+        self.assertAlmostEqual(final["sparkling_bonus"], 0.10)
+        self.assertEqual(final["stellar_status_seconds"], 120.0)
+        self.assertIsNone(final["event"])
+        self.assertIsNone(engine.tick(elapsed + 20, 0.5)["event"])
 
 
     def test_misaligned_press_keeps_event_available_until_expiry(self):
