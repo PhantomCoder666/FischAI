@@ -173,7 +173,16 @@ Select the same region, then use the preview window's keys:
 
 Images and labels are written to `datasets/fisch_demos/` (`frames/` and `labels.csv`). Labels are supplied by the person recording; they are not automatically inferred.
 
-The current screen tools do not yet reliably identify the real Fisch catch bar or fish, train a model from the recorded demonstration dataset, or send gameplay input. The visual Q-learning model is trained on the project's own synthetic minigame, not on live-game screenshots.
+Train a first supervised action classifier from those labelled screenshots:
+
+```powershell
+python -m real_game.demonstrations train
+python -m real_game.demonstrations predict --image "datasets/fisch_demos/frames/example.png"
+```
+
+This uses OpenCV HOG shape features, HSV colour histograms and a k-nearest-neighbour classifier. It predicts HOLD, TAP or RELEASE labels; it is an experimental baseline, not yet connected to a live control loop.
+
+The current screen tools do not yet reliably identify the real Fisch catch bar or fish, or send gameplay input. The visual Q-learning model is trained on the project's own synthetic minigame, not on live-game screenshots.
 
 ## Rod catalogue
 
