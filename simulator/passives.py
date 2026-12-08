@@ -246,7 +246,7 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
         effects["tree_bonus"] = {"chance": 0.20, "multiplier": 3.0}
 
     # Static weight and catch-value effects.
-    larger = re.search(r"all fish (?:caught )?are\s+(\d+(?:\.\d+)?)%\s+larger", text, re.I)
+    larger = re.search(r"all fish (?:caught )?are\s+(\d+(?:\.\d+)?)%\s+(?:larger|bigger)", text, re.I)
     weight = re.search(r"\+\s*(\d+(?:\.\d+)?)%\s+(?:fish\s+)?weight", text, re.I)
     if larger:
         effects["weight_multiplier"] *= 1.0 + float(larger.group(1)) / 100.0
