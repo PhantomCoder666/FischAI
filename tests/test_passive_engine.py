@@ -47,6 +47,37 @@ class PassiveEngineTests(unittest.TestCase):
         hit = engine.tick(2.1, first["event"]["target"], special=True)
         self.assertAlmostEqual(hit["progress"], 0.03)
 
+
+    def test_misaligned_press_keeps_event_available_until_expiry(self):
+        engine = PassiveEngine("Record Breaker", random.Random(1))
+        first = engine.tick(1.5, 0.5)
+        event = first["event"]
+        miss = engine.tick(1.6, 0.0, special=True)
+        self.assertIsNotNone(miss["event"])
+        self.assertEqual(miss["event"]["kind"], "rhythm")
+        self.assertIn("retry", miss["status"].casefold())
+        hit = engine.tick(1.7, event["target"], special=True)
+        self.assertGreater(hit["progress"], 0)
+        self.assertIsNone(hit["event"])
+
+    def test_start_round_clears_per_catch_buffs_and_counters(self):
+        engine = PassiveEngine("Record Breaker", random.Random(2))
+        engine.energy = 6
+        engine.locked_until = 50
+        engine.successful_parries = 3
+        engine.missed_parries = 2
+        engine.progress_multiplier = 0.88
+        engine.control_multiplier = 0.85
+        engine.penalty_until = 40
+        engine.start_round()
+        self.assertEqual(engine.energy, 0)
+        self.assertEqual(engine.locked_until, 0)
+        self.assertEqual(engine.successful_parries, 0)
+        self.assertEqual(engine.missed_parries, 0)
+        self.assertEqual(engine.progress_multiplier, 1.0)
+        self.assertEqual(engine.control_multiplier, 1.0)
+        self.assertEqual(engine.penalty_until, 0.0)
+
     def test_unlisted_rods_have_no_special_event(self):
         engine = PassiveEngine("Flimsy Rod", random.Random(9))
         self.assertIsNone(engine.tick(100, 0.5)["event"])
