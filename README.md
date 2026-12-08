@@ -235,3 +235,8 @@ Open port **8765** from the Ports panel in Codespaces. You can also run the test
 
 **Codespaces limitation:** a standard Codespace is a headless Linux container, not your Windows desktop. The headless trainer and browser dashboard work there, but OpenCV windows (`real_game.simulator`, `real_game.screen`, and `real_game.record`) need a graphical desktop and are not directly viewable in the normal Codespaces terminal. The screen-capture tool also captures the Codespace's environment, not your separate local PC display. Use those desktop tools locally on your computer.
 
+
+
+## Windows desktop app
+
+A packaged Windows build is produced by GitHub Actions. See [BUILD_WINDOWS.md](BUILD_WINDOWS.md) for download instructions. The build bundles Python and the runtime dependencies, so the target Windows PC does not need Python installed. The current app launches the experimental visible-screen preview only; it is not a trained Fisch detector and does not send gameplay input.
