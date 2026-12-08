@@ -79,7 +79,7 @@ python -m real_game.simulator play --rod "Firefly Rod"
 python -m real_game.simulator play --rod "Halibut Harpoon"
 ```
 
-The selected rod's lure speed controls bite-wait time, control and resilience affect the catch-bar physics, and supported progress/mutation passives are applied in this prototype. An optional `--lure-speed 0.10` override remains available for experiments, but normally the rod's catalog value is used.
+The selected rod's lure speed controls bite-wait time, control and resilience affect the catch-bar physics, and supported progress/mutation passives are applied in this prototype. Halibut Harpoon now spawns visible 15–35-harpoon volleys at the start and every five seconds; each harpoon intersecting the control bar adds 1% progress, and 15 hits activate its 1.7x weight bonus. Astralhook Rod now renders falling stars every 1.2–2.4 seconds; catching one with the control bar adds 15% progress. Stellarwave Melody's catalogue lure speed is corrected to 88%. An optional `--lure-speed 0.10` override remains available for experiments, but normally the rod's catalog value is used.
 
 Train the vision-based policy for a chosen rod:
 
@@ -100,7 +100,7 @@ The model is saved to `models/vision_fishing_agent.json`. Increase difficulty wi
 
 - The local rod catalogue currently has 144 entries (142 from the selected Fisch Wiki index plus Astralhook Rod and Halibut Harpoon). This is the full local catalogue wired into the visual simulator, not a guarantee that it includes every rod currently in Fisch. Public rod databases report different totals depending on whether limited, removed, and unobtainable rods are included; check each entry's source link before treating the data as definitive.
 - The shake stage is a simplified prototype: it uses repeated Enter presses and a lure-stat-based bite wait, not verified timing or exact Fisch shake prompts.
-- Not every passive can be faithfully represented in this visual minigame. The existing headless simulator has a broader passive engine; this visual version applies the catch-bar effects it can model and shows the selected rod's full passive description.
+- Not every passive can be faithfully represented in this visual minigame. Falling-event mechanics are currently implemented for Halibut Harpoon and Astralhook Rod; other event passives (including multi-stage minigames, boss encounters, weather-dependent effects, and unspecified projectile timings) still need dedicated rules. The visual simulator shows each selected rod's full passive description and does not pretend unsupported effects are active.
 - This is a first visual prototype, not a frame-perfect Fisch replica.
 - The current agent is tabular Q-learning over OpenCV-detected fish/bar/progress positions; it is not a neural network or PyTorch model.
 - Boss challenge simulations, richer fish movement profiles, rod ability effects, and a CNN-based visual model are future stages.
