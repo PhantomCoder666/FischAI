@@ -12,25 +12,32 @@ The Windows app is built by GitHub Actions from the `feature/real-screen-vision`
 
 Keep the whole extracted folder together; the executable uses files in its accompanying `_internal` directory. Windows may show a SmartScreen warning because this experimental app is not code-signed. Only run a build you downloaded from this repository and trust.
 
-## Live Learning 2.0 — Watch & Learn
+## Video Learning 3.0 — Watch & Learn
 
 1. Open Fisch on the same Windows PC.
 2. Double-click `FischAI.exe`.
 3. Drag a rectangle around the fishing minigame when the selection window appears, then press Enter.
-4. Play Fisch normally. FischAI watches the selected rectangle and listens only for **left mouse button** down/up events that happen while the pointer is inside that rectangle.
-5. A quick left click is saved as **TAP**. A sustained hold produces **HOLD** examples while the button is down, and a **RELEASE** example when the button comes up.
+4. Play Fisch normally. FischAI observes left mouse button presses that begin inside the selected rectangle.
+5. It saves one short MP4 clip around each action. Clips include a short pre-action lead-in, the click/hold and release, and a short post-action tail. Quick clicks are labelled **TAP**; longer holds are labelled **HOLD**.
 6. Press **Q** or Escape while the preview window is focused to stop.
 
-It does not record keyboard input, right/middle mouse buttons, clicks outside the selected rectangle, or arbitrary typed text. It does not click, move the mouse, or otherwise control the game. The listener is used only to observe the left-button state. Keep the selected rectangle limited to the Fisch UI.
+The recorder does not save standalone screenshots, record keyboard input, observe right/middle mouse buttons, or capture clicks that start outside the selected rectangle. It does not click, move the mouse, or otherwise control the game. The listener is used only to observe the left-button state. Keep the selected rectangle limited to the Fisch UI.
 
-Learning data is stored locally in the current Windows user's `%LOCALAPPDATA%\\FischAI` folder, separate from the app folder. It persists between sessions on that PC. It is not uploaded to GitHub or sent anywhere by this app. To back it up, copy that folder. To reset learning, close FischAI and remove that folder.
+## Storage and learning
 
-## What the learning does — and does not do
+On Windows, videos and their CSV manifest are stored locally in:
 
-The recorder associates visible screenshots with the mouse action occurring at that moment, then retrains a lightweight k-nearest-neighbour classifier after examples from at least two action types exist. This is automatic label collection, not proof that the classifier understands the fishing bar or knows the best action. Predictions remain experimental and can be wrong. It currently watches pixels in the selected rectangle; it does not yet identify Fisch's fish/bar/progress elements reliably, learn rod passives, or control the game.
+- `%LOCALAPPDATA%\\FischAI\\dataset\\clips\\` — MP4 clips
+- `%LOCALAPPDATA%\\FischAI\\dataset\\clips.csv` — clip labels and timing metadata
+- `%LOCALAPPDATA%\\FischAI\\models\\video_action_knn.json` — experimental model
+
+The app does not upload clips or models to GitHub or send them anywhere. To back them up, copy the `%LOCALAPPDATA%\\FischAI` folder. To reset learning, close FischAI and remove that folder.
+
+Once at least four usable clips across both TAP and HOLD types exist, FischAI retrains a lightweight temporal k-nearest-neighbour classifier from sampled video frames. This is an early experiment that learns to distinguish recorded action examples. It does not yet understand the fishing bar, identify fish, discover an optimal fishing strategy, learn rod passives, or control the game. It may be wrong and is not a trained Roblox fishing bot.
 
 ## Troubleshooting
 
 - If clicks are not recorded, make sure the mouse pointer is inside the selected rectangle when clicking and that Windows allows the app to observe mouse events.
 - If Fisch runs with elevated privileges, run FischAI at the same privilege level.
+- If no clips appear, make sure you release the left mouse button after clicking/holding and check that the selected rectangle covers the minigame.
 - The preview must remain open during the session. Press Q or Escape with the preview focused to stop recording.
