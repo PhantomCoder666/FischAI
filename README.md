@@ -37,8 +37,12 @@ python main.py dashboard
 Train for 10,000 episodes, sampling different rods:
 
 ```powershell
-python main.py train --episodes 10000 --mixed-rods
+python main.py train --episodes 10000 --mixed-rods --checkpoint-every 1000
 ```
+
+Training saves atomic checkpoints every 1,000 episodes and resumes from the existing
+model by default. Use `--fresh` to deliberately start a new policy. A checkpoint
+contains the Q-table, cumulative episode count and per-rod passive-session state.
 
 Train or evaluate using one rod:
 
@@ -106,7 +110,13 @@ Watch the saved model:
 python -m real_game.simulator ai --rod "Steady Rod"
 ```
 
-The visual agent receives fish, catch-bar and progress estimates detected from the simulator's rendered pixels. The training routine currently trains the catch-bar phase directly; it does not learn the shake phase or timed passive keypresses. Its model is saved to `models/vision_fishing_agent.json`.
+The visual agent receives fish, catch-bar and progress estimates detected from the simulator's rendered pixels. Missing bar/fish detections are included in the state so a missed detection is not silently treated as a real centre position. The training routine currently trains the catch-bar phase directly; it does not learn the shake phase or timed passive keypresses.
+
+Visual training saves atomic checkpoints every 100 episodes by default. Resume an existing visual policy with:
+
+```powershell
+python -m real_game.simulator train --episodes 1000 --rod "Steady Rod" --resume --checkpoint-every 100
+```
 
 ## 3. Passive Engine 2.0 — current status
 
@@ -114,7 +124,8 @@ The project includes `simulator/passive_engine.py`, an event scheduler used by t
 
 The current registry contains rules for selected rods, including:
 
-- **Player-timed events:** Record Breaker rhythm checks; Oppressor's two-stage parry; Black Fairy's Soul Judgement; Stellarwave Melody sign prompts; and prompts for Apollo's Sunshot, Ancient Idol Rod and Rod of the Eternal King.
+- **Player-timed events:** Record Breaker rhythm checks; Oppressor's two-stage parry; Black Fairy's Soul Judgement; Stellarwave Melody's full 12-sign cycle and completion rewards; and prompts for Apollo's Sunshot, Ancient Idol Rod and Rod of the Eternal King.
+- **Additional rod mechanics:** The Lost Rod's current-and-next-catch mutation window; Kings Rod's 30% larger-fish bonus; Vineweaver's approximated forced-progress bonus; and Toxic Spire's pre-rolled Toxic paralysis and progress boost.
 - **Automatic event approximations:** selected attacks or progress effects for Trident Rod, Leviathan's Fang Rod, Evil Pitchfork, Nates Blade, Breeze Caster, Dreambreaker, Free Spirit Rod, Azure of Lagoon, Cerulean Fang Rod, Igneous Rupturer, Cryolash, Zeus's Thundermaul, Treasure Rod, Poseidon Rod, Great Dreamer Rod, Kraken Rod, Rod of the Forgotten Fang, Celestial Rod, Duskwire and Scalding Hook.
 - **Falling objects:** Astralhook Rod stars and Halibut Harpoon volleys are handled by a separate visual falling-object mechanic in `real_game/simulator.py`.
 
@@ -132,7 +143,19 @@ Start the screen preview:
 python -m real_game.screen
 ```
 
-Select the fishing UI region when prompted. The preview currently reports pixel changes; it does not yet understand the real game's fishing UI.
+Select the visible fishing UI region when prompted. The preview shows generic colour candidates,
+their bounding boxes, a colour mask and a frame-difference motion mask. It does not yet know
+which candidate is the actual fish or catch bar.
+
+Calibrate a colour range for the selected region:
+
+```powershell
+python -m real_game.screen --calibrate
+```
+
+Adjust the HSV trackbars and press **S** to save the bounds to
+`config/vision_thresholds.json`. These are reusable pixel thresholds, not a trained Fisch
+detector; lighting, UI themes and effects may require recalibration.
 
 Record examples while playing manually:
 
@@ -150,7 +173,7 @@ Select the same region, then use the preview window's keys:
 
 Images and labels are written to `datasets/fisch_demos/` (`frames/` and `labels.csv`). Labels are supplied by the person recording; they are not automatically inferred.
 
-The current screen tools do not detect the real Fisch catch bar, train a model from the recorded dataset, or send gameplay input. The visual Q-learning model is trained on the project's own synthetic minigame, not on live-game screenshots.
+The current screen tools do not yet reliably identify the real Fisch catch bar or fish, train a model from the recorded demonstration dataset, or send gameplay input. The visual Q-learning model is trained on the project's own synthetic minigame, not on live-game screenshots.
 
 ## Rod catalogue
 
@@ -158,7 +181,7 @@ The local catalogue currently contains **147 entries** in `simulator/rods.json`.
 
 ## Tests
 
-Run the passive-engine unit tests from the repository root:
+Run the unit tests from the repository root:
 
 ```powershell
 python -m unittest discover -s tests -v
@@ -168,11 +191,10 @@ Tests are a development aid, not proof that the simulator matches Fisch. The pro
 
 ## Roadmap
 
-- Connect the passive engine to a consistent, testable event interface.
-- Improve passive accuracy and implement remaining rod-specific mechanics in small verified batches.
-- Add explicit support for mastery, catch-to-catch state and reward outcomes.
-- Improve the synthetic fish behaviours and add boss-style encounters as separate simulator scenarios.
-- Train and evaluate perception models on manually labelled screenshots.
+- Continue adding and verifying rod-specific mechanics, mastery states and catch-to-catch rewards.
+- Improve real-screen object detection and connect labelled demonstrations to perception training.
+- Improve synthetic fish behaviours and add boss-style encounters as separate simulator scenarios.
+- Evaluate checkpointed policies and compare training runs with reproducible metrics.
 - Investigate PyTorch only when a neural model is justified by the dataset and task.
 
 ## Safety and scope
