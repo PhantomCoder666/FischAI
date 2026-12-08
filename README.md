@@ -1,152 +1,180 @@
-# FischAI headless simulator
+# FischAI
 
-A local environment for experimenting with fishing policies without connecting to Roblox. The simulator is a toy catch-bar task, not an exact recreation of Fisch's game mechanics.
+FischAI is an experimental, local project for learning about fishing-game mechanics, computer vision and reinforcement learning. It currently contains **two separate simulators** plus tools for recording visible-screen examples.
 
-## AI and training
+It does **not** connect to Roblox, inspect Roblox memory, inject code, or control a live Roblox game. The OpenCV fishing simulator is an original Fisch-inspired prototype, not a faithful recreation of Fisch.
 
-Launch the local dashboard:
+## Project features
+
+- A headless catch-bar environment with a tabular Q-learning agent.
+- An OpenCV-rendered fishing minigame with a separate pixel-based Q-learning agent.
+- A local rod reference catalogue in `simulator/rods.json`.
+- A preliminary event-based passive engine for selected rod abilities.
+- Visible-screen capture and manual demonstration recording for future computer-vision experiments.
+
+## Setup
+
+Use Python 3.10 or newer. From the repository root:
+
+```powershell
+python -m venv .venv
+.venv\\Scripts\\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+Dependencies are NumPy, OpenCV and MSS. PyTorch is **not currently required or used** by the implemented agents.
+
+## 1. Headless Q-learning simulator
+
+This is the simpler, non-visual environment. It trains a tabular Q-learning policy using a small set of catch-bar actions.
+
+Launch the browser dashboard:
 
 ```powershell
 python main.py dashboard
 ```
 
-Train and evaluate the simulator:
+Train for 10,000 episodes, sampling different rods:
 
 ```powershell
 python main.py train --episodes 10000 --mixed-rods
+```
+
+Train or evaluate using one rod:
+
+```powershell
+python main.py train --episodes 5000 --rod "Heaven's Rod"
 python main.py evaluate --rod "Heaven's Rod" --episodes 100
 python main.py play --rod "Heaven's Rod"
+```
+
+Ask the catalogue recommender for a rod:
+
+```powershell
 python main.py recommend rare
 python main.py recommend difficult
+python main.py recommend
 ```
 
-The simulator uses tabular Q-learning with five steering actions and saves its policy to `models/fishing_agent.json`. Its catch rates and rewards are simulator results, not measurements of performance in Roblox.
+The headless agent saves its policy to `models/fishing_agent.json`. Its catch rates are results from this toy environment, not measured Roblox performance.
 
-## Visible-screen tools (new)
+## 2. OpenCV visual fishing simulator
 
-FischAI now includes an OpenCV screen-analysis preview and a labelled demonstration recorder. These tools analyse pixels from a user-selected visible desktop region. They do not read Roblox memory or game files, inject code, or send gameplay input.
+This is a separate Fisch-inspired minigame rendered locally with OpenCV. It includes a bite wait, a shake phase and a catch-bar phase.
 
-Install dependencies:
-
-```powershell
-python -m pip install -r requirements.txt
-```
-
-Open Roblox Fisch, put the fishing minigame on screen, then start the live visual preview:
-
-```powershell
-python -m real_game.screen
-```
-
-Drag a rectangle around the fishing UI when prompted. The preview reports pixel changes in that region; press Q to close it.
-
-To build a small dataset while you play manually:
-
-```powershell
-python -m real_game.record
-```
-
-Select the same UI region. While playing, focus the preview window and press **1** to label a frame HOLD, **2** for TAP, **3** for RELEASE, **S** to skip, or **Q** to stop. Images and labels are saved under `datasets/fisch_demos/` in `frames/` and `labels.csv`.
-
-The labels are manually supplied examples, not automatically inferred actions. The live-screen preview and recorder still only capture visible pixels; they do not yet detect the live Roblox fishing bar, train a PyTorch model, or control Roblox. The separate synthetic simulator below has an OpenCV detector for its own rendered UI and a small Q-learning policy. Its policy is not yet compatible with real-game screenshots. Build and validate perception from recorded screenshots before considering any game-specific integration, and follow Roblox and Fisch rules.
-
-
-## OpenCV visual fishing simulator (new)
-
-This is a separate, local training prototype. It draws an original Fisch-inspired fishing minigame with a moving fish marker, a controllable catch zone, and a progress meter. It is deliberately labelled **Fisch-style**, not an exact recreation: the current movement and UI parameters are approximations that need comparison with real, permitted gameplay footage.
-
-The key experiment is that the training agent receives positions detected from the rendered image by OpenCV, rather than the simulator's hidden state. It uses a small tabular Q-learning policy (not PyTorch yet).
-
-Play the simulator yourself:
+Start a manual round:
 
 ```powershell
 python -m real_game.simulator play
 ```
 
-The round now starts with a bite wait, followed by a shake phase. Press **ENTER** for each shake prompt; after the required presses, the catch-bar minigame begins. During fishing, hold the **left mouse button** or **SPACE** to move the catch zone upward; release it to move downward. Press **Q** to quit. Press **R** after a round ends to restart.
-
-The visual simulator now loads rod stats and passive descriptors from `simulator/rods.json`. List the available catalog entries:
+Choose a rod from the local catalogue:
 
 ```powershell
 python -m real_game.simulator rods
+python -m real_game.simulator play --rod "Steady Rod"
+python -m real_game.simulator play --rod "Halibut Harpoon"
+python -m real_game.simulator play --rod "Record Breaker"
 ```
 
-Choose a rod by its exact catalog name:
+Controls:
+
+- **ENTER**: perform one shake during the shake phase. The round requires several presses.
+- **Hold left mouse button or SPACE**: move the catch zone upward.
+- **Release**: let the catch zone move downward.
+- **F**: trigger a timed passive action when the selected rod has an active prompt.
+- **R**: restart after a round ends.
+- **Q** or **ESC**: quit.
+
+The selected rod's catalogue stats influence parts of the prototype, including lure wait, control and resilience. An optional lure-speed override is available for experiments:
 
 ```powershell
-python -m real_game.simulator play --rod "Steady Rod"
-python -m real_game.simulator play --rod "Firefly Rod"
-python -m real_game.simulator play --rod "Halibut Harpoon"
+python -m real_game.simulator play --rod "Steady Rod" --lure-speed 0.10
 ```
 
-The selected rod's lure speed controls bite-wait time, control and resilience affect the catch-bar physics, and supported progress/mutation passives are applied in this prototype. Halibut Harpoon now spawns visible 15–35-harpoon volleys at the start and every five seconds; each harpoon intersecting the control bar adds 1% progress, and 15 hits activate its 1.7x weight bonus. Astralhook Rod now renders falling stars every 1.2–2.4 seconds; catching one with the control bar adds 15% progress. Stellarwave Melody's catalogue lure speed is corrected to 88%. An optional `--lure-speed 0.10` override remains available for experiments, but normally the rod's catalog value is used.
+### Train and watch the visual agent
 
-Train the vision-based policy for a chosen rod:
+Train a separate pixel-based tabular Q-learning agent:
 
 ```powershell
 python -m real_game.simulator train --episodes 100 --rod "Steady Rod"
 ```
 
-Watch the trained policy (the AI detects the visible magenta shake prompt with OpenCV and presses Enter for each shake):
+Watch the saved model:
 
 ```powershell
 python -m real_game.simulator ai --rod "Steady Rod"
-python -m real_game.simulator ai --rod "Firefly Rod"
 ```
 
-The model is saved to `models/vision_fishing_agent.json`. Increase difficulty with `--difficulty 1.5` when playing or watching the AI. Training is local and does not connect to Roblox or send game input.
+The visual agent receives fish, catch-bar and progress estimates detected from the simulator's rendered pixels. The training routine currently trains the catch-bar phase directly; it does not learn the shake phase or timed passive keypresses. Its model is saved to `models/vision_fishing_agent.json`.
 
-### Current limitations
+## 3. Passive Engine 2.0 — current status
 
-- The local rod catalogue currently has 144 entries (142 from the selected Fisch Wiki index plus Astralhook Rod and Halibut Harpoon). This is the full local catalogue wired into the visual simulator, not a guarantee that it includes every rod currently in Fisch. Public rod databases report different totals depending on whether limited, removed, and unobtainable rods are included; check each entry's source link before treating the data as definitive.
-- The shake stage is a simplified prototype: it uses repeated Enter presses and a lure-stat-based bite wait, not verified timing or exact Fisch shake prompts.
-- Not every passive can be faithfully represented in this visual minigame. Falling-event mechanics are currently implemented for Halibut Harpoon and Astralhook Rod; other event passives (including multi-stage minigames, boss encounters, weather-dependent effects, and unspecified projectile timings) still need dedicated rules. The visual simulator shows each selected rod's full passive description and does not pretend unsupported effects are active.
-- This is a first visual prototype, not a frame-perfect Fisch replica.
-- The current agent is tabular Q-learning over OpenCV-detected fish/bar/progress positions; it is not a neural network or PyTorch model.
-- Boss challenge simulations, richer fish movement profiles, rod ability effects, and a CNN-based visual model are future stages.
-- Transfer to real Fisch has not been demonstrated. It will require testing against visible gameplay screenshots and manually labelled examples.
+The project includes `simulator/passive_engine.py`, an event scheduler used by the OpenCV visual simulator. It provides a starting framework for timed events, automatic progress events, special-key prompts and temporary effects.
 
-## Rod catalog
+The current registry contains rules for selected rods, including:
 
-`simulator/rods.json` contains the project's rod reference data and source links. Game balance and wiki details can change, so verify them in-game before relying on them.
+- **Player-timed events:** Record Breaker rhythm checks; Oppressor's two-stage parry; Black Fairy's Soul Judgement; Stellarwave Melody sign prompts; and prompts for Apollo's Sunshot, Ancient Idol Rod and Rod of the Eternal King.
+- **Automatic event approximations:** selected attacks or progress effects for Trident Rod, Leviathan's Fang Rod, Evil Pitchfork, Nates Blade, Breeze Caster, Dreambreaker, Free Spirit Rod, Azure of Lagoon, Cerulean Fang Rod, Igneous Rupturer, Cryolash, Zeus's Thundermaul, Treasure Rod, Poseidon Rod, Great Dreamer Rod, Kraken Rod, Rod of the Forgotten Fang, Celestial Rod, Duskwire and Scalding Hook.
+- **Falling objects:** Astralhook Rod stars and Halibut Harpoon volleys are handled by a separate visual falling-object mechanic in `real_game/simulator.py`.
 
+These are **prototype rules**, not complete or verified reproductions of every rod passive. In particular, registry coverage does not mean all effects described in the game are implemented. Some rules use simplified timings or estimated progress values; some are not yet connected to all the relevant catch rewards, mastery states, weather/location conditions or other game systems. Rods without a dedicated rule can still receive catalogue-derived basic stats and supported generic effects, but their unique passive is not thereby fully simulated.
 
-## Passive Engine 2.0
+The simulator currently models one fish per round. It does not yet implement full boss fights, a complete live fish/reward pool, every mastery ability, or a complete end-to-end version of every rod's multi-stage passive.
 
-The visual simulator has a shared event scheduler for timed rod abilities. The
-current event registry covers:
+## 4. Visible-screen capture and manual demonstration recorder
 
-- **Player-timed events:** Record Breaker rhythm checks and Flowstate energy; Stellarwave Melody Zodiac sign prompts;
-  Oppressor's two-stage parry; Black Fairy's Soul Judgement; Apollo's Sunshot
-  charge action; Ancient Idol state prompt; and Rod of the Eternal King's
-  escort prompt.
-- **Automatic attack/progress events:** Trident Rod, Leviathan's Fang Rod,
-  Evil Pitchfork, Nates Blade, Breeze Caster, Dreambreaker, Free Spirit Rod,
-  Azure of Lagoon, Cerulean Fang Rod, Igneous Rupturer, Cryolash, Zeus's
-  Thundermaul, Treasure Rod, Poseidon Rod, Great Dreamer Rod, Kraken Rod,
-  Rod of the Forgotten Fang, Celestial Rod, Duskwire, and Scalding Hook.
-- **Existing visual events:** Astralhook falling stars and Halibut Harpoon
-  volleys remain in the visual simulator's falling-object system.
+These tools work with pixels from a user-selected visible desktop region. They are separate from the synthetic visual simulator.
 
-Use **F** for player-timed prompts. Automatic events trigger without a keypress.
-The existing catalogue parser also handles many ordinary mutation rolls,
-weight bonuses, progress-speed modifiers, and other basic effects.
-
-Example:
+Start the screen preview:
 
 ```powershell
-python -m real_game.simulator play --rod "Record Breaker"
-python -m real_game.simulator play --rod "Breeze Caster"
-python -m real_game.simulator play --rod "Zeus's Thundermaul"
-python -m real_game.simulator play --rod "Halibut Harpoon"
+python -m real_game.screen
 ```
 
-**Accuracy note:** this is broad simulator coverage, not a claim that every
-Fisch rod passive is now an exact recreation. Some effects are approximations,
-and complex mechanics still need work: Stellarwave Melody's complete 12-sign
-wheel rewards and post-catch effects,
-mastery-specific bonuses, some cross-catch counters and reward tables (including fully materializing extra fish), weather
-and location conditions, extra-fish selection from the live pool, and
-multi-stage boss encounters. The simulator is an offline Fisch-style model;
-it does not connect to Roblox. Tests are in `tests/test_passive_engine.py`
-and should be run locally with `python -m unittest discover -s tests`.
+Select the fishing UI region when prompted. The preview currently reports pixel changes; it does not yet understand the real game's fishing UI.
+
+Record examples while playing manually:
+
+```powershell
+python -m real_game.record
+```
+
+Select the same region, then use the preview window's keys:
+
+- **1**: label the frame HOLD
+- **2**: label the frame TAP
+- **3**: label the frame RELEASE
+- **S**: skip
+- **Q**: stop recording
+
+Images and labels are written to `datasets/fisch_demos/` (`frames/` and `labels.csv`). Labels are supplied by the person recording; they are not automatically inferred.
+
+The current screen tools do not detect the real Fisch catch bar, train a model from the recorded dataset, or send gameplay input. The visual Q-learning model is trained on the project's own synthetic minigame, not on live-game screenshots.
+
+## Rod catalogue
+
+The local catalogue currently contains **147 entries** in `simulator/rods.json`. This is the project's maintained reference list, not a guarantee that it includes every rod available in Fisch or that every stat and passive is up to date. Entries include source and passive-status fields where available; check the source links and verify changing game data independently.
+
+## Tests
+
+Run the passive-engine unit tests from the repository root:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Tests are a development aid, not proof that the simulator matches Fisch. The project should be tested locally after changes; do not assume a GitHub commit means the code has been executed successfully.
+
+## Roadmap
+
+- Connect the passive engine to a consistent, testable event interface.
+- Improve passive accuracy and implement remaining rod-specific mechanics in small verified batches.
+- Add explicit support for mastery, catch-to-catch state and reward outcomes.
+- Improve the synthetic fish behaviours and add boss-style encounters as separate simulator scenarios.
+- Train and evaluate perception models on manually labelled screenshots.
+- Investigate PyTorch only when a neural model is justified by the dataset and task.
+
+## Safety and scope
+
+FischAI is for offline experimentation and learning. It uses visible screenshots and manually recorded examples; it does not read game memory, extract game code, bypass anti-cheat, or automate the live Roblox client.
