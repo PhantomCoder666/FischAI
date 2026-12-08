@@ -14,6 +14,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from simulator.catalog import find_rod, load_rods
+from simulator.passives import effects_for_rod
+
 WIDTH, HEIGHT = 960, 600
 TRACK = (390, 105, 570, 495)  # left, top, right, bottom
 ACTIONS = ("RELEASE", "HOLD")
@@ -21,14 +24,20 @@ ACTIONS = ("RELEASE", "HOLD")
 
 class FishingSim:
     def __init__(self, seed: int | None = None, difficulty: float = 1.0,
-                 control: float = 0.22, resilience: float = 0.5,
-                 lure_speed: float = 0.25):
+                 rod_name: str = "Heaven's Rod", lure_speed_override: float | None = None):
         self.rng = random.Random(seed)
         self.difficulty = max(0.5, min(3.0, difficulty))
-        self.control = max(0.08, min(0.48, control))
-        self.resilience = max(0.0, min(1.0, resilience))
-        # Lower lure speed means a longer wait before the bite prompt.
-        self.lure_speed = max(0.05, min(1.0, lure_speed))
+        self.rod = find_rod(rod_name)
+        self.effects = self.rod.passive_effects or effects_for_rod(
+            self.rod.name, self.rod.passive, self.rod.passive_status)
+        self.control = float(np.clip(0.22 + self.rod.control * 0.5, 0.08, 0.48))
+        self.resilience = float(np.clip(0.5 + self.rod.resilience / 200.0, 0.0, 1.0))
+        # Catalog lure speed is a percentage; lower values lengthen the bite wait.
+        self.lure_speed = (max(0.05, min(1.5, self.rod.lure_speed / 100.0))
+                           if lure_speed_override is None else
+                           max(0.05, min(1.5, lure_speed_override)))
+        self.next_passive_ticks: dict[int, float] = {}
+        self.catch_mutation = ""
         self.reset()
 
     def reset(self):
@@ -42,7 +51,12 @@ class FishingSim:
         self.caught = False
         self.last_inside = False
         self.phase = "WAITING"
-        self.bite_timer = int(75 + (1.0 - self.lure_speed) * 255)
+        self.bite_timer = int(75 + max(0.0, 1.0 - self.lure_speed) * 255)
+        self.next_passive_ticks = {
+            i: self.rng.uniform(item["interval_min"], item["interval_max"])
+            for i, item in enumerate(self.effects.get("periodic_progress", []))
+        }
+        self.catch_mutation = ""
         self.shakes_required = self.rng.randint(3, 5)
         self.shakes_done = 0
         return self.observe_pixels()
@@ -79,9 +93,25 @@ class FishingSim:
 
         inside = abs(self.fish_y - self.bar_y) <= self.control / 2 + 0.018
         self.last_inside = inside
-        self.progress = float(np.clip(self.progress + (0.0065 if inside else -0.0045) * self.difficulty**0.15, 0, 1))
+        speed = 1.0 + float(self.effects.get("progress_speed", 0.0))
+        gain = (0.0065 if inside else -0.0045) * self.difficulty**0.15 * speed
+        elapsed = self.steps / 60.0
+        for i, item in enumerate(self.effects.get("periodic_progress", [])):
+            if elapsed >= self.next_passive_ticks[i]:
+                if self.rng.random() <= float(item.get("chance", 1.0)):
+                    gain += float(item["amount"])
+                self.next_passive_ticks[i] += self.rng.uniform(item["interval_min"], item["interval_max"])
+        instant_chance = float(self.effects.get("instant_fill_chance", 0.0))
+        if instant_chance and self.rng.random() < instant_chance:
+            gain += 1.0
+        self.progress = float(np.clip(self.progress + gain, 0, 1))
         self.steps += 1
         self.caught = self.progress >= 1.0
+        if self.caught:
+            for mutation in self.effects.get("mutations", []):
+                if self.rng.random() < float(mutation["chance"]):
+                    self.catch_mutation = mutation["name"]
+                    break
         self.done = self.caught or self.progress <= 0.0 or self.steps >= 1800
         reward = (0.008 if inside else -0.006) + (1.0 if self.caught else 0.0)
         return self.observe_pixels(), reward, self.done
@@ -90,10 +120,15 @@ class FishingSim:
         frame = np.zeros((HEIGHT, WIDTH, 3), dtype=np.uint8)
         frame[:] = (24, 29, 39)
         cv2.putText(frame, title, (36, 45), cv2.FONT_HERSHEY_DUPLEX, 0.9, (240, 244, 250), 2)
+        cv2.putText(frame, f"Rod: {self.rod.name} | Lure {self.rod.lure_speed:g}% | Luck {self.rod.luck:g}%",
+                    (36, 78), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (170, 184, 200), 1)
+        passive_label = self.rod.passive or "No listed passive"
+        cv2.putText(frame, f"Passive: {passive_label[:92]}", (36, 570),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.40, (190, 205, 220), 1)
         if self.phase == "WAITING":
             cv2.putText(frame, "Waiting for a bite...", (340, 300),
                         cv2.FONT_HERSHEY_DUPLEX, 0.9, (120, 210, 245), 2)
-            cv2.putText(frame, f"Lure speed: {self.lure_speed:.2f} (lower = longer wait)",
+            cv2.putText(frame, f"Lure speed: {self.rod.lure_speed:g}% (lower = longer wait)",
                         (300, 335), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (180, 195, 210), 1)
         elif self.phase == "SHAKE":
             cv2.rectangle(frame, (265, 205), (695, 390), (35, 25, 45), -1)
@@ -141,7 +176,9 @@ class FishingSim:
                         (100, 230, 150), 2)
         if self.done:
             msg = "FISH CAUGHT!" if self.caught else "FISH ESCAPED"
-            cv2.putText(frame, msg, (330, 525), cv2.FONT_HERSHEY_DUPLEX, 0.9,
+            if self.catch_mutation:
+                msg += f" - {self.catch_mutation}"
+            cv2.putText(frame, msg, (270, 525), cv2.FONT_HERSHEY_DUPLEX, 0.8,
                         (80, 230, 140) if self.caught else (80, 100, 245), 2)
         return frame
 
@@ -257,11 +294,12 @@ def train(episodes: int, output: Path, seed: int = 7):
     print(f"Saved vision-based policy: {output}")
 
 
-def play(model_path: Path | None, difficulty: float, human: bool, lure_speed: float = 0.25):
+def play(model_path: Path | None, difficulty: float, human: bool, rod_name: str,
+         lure_speed: float | None = None):
     model = None
     if model_path and model_path.exists():
         model, _ = VisionQLearner.load(model_path)
-    env = FishingSim(difficulty=difficulty, lure_speed=lure_speed)
+    env = FishingSim(difficulty=difficulty, rod_name=rod_name, lure_speed_override=lure_speed)
     held = False
     ai_enter_cooldown = 0
     result_text = ""
@@ -322,20 +360,29 @@ def main():
     p_train.add_argument("--model", type=Path, default=Path("models/vision_fishing_agent.json"))
     p_play = sub.add_parser("play", help="play the visual simulator yourself")
     p_play.add_argument("--difficulty", type=float, default=1.0)
-    p_play.add_argument("--lure-speed", type=float, default=0.25,
-                        help="0.05-1.0; lower values take longer to get a bite")
+    p_play.add_argument("--rod", default="Heaven's Rod", help="exact rod name from simulator/rods.json")
+    p_play.add_argument("--lure-speed", type=float, default=None,
+                        help="optional 0.05-1.5 override; normally use the selected rod's stat")
     p_ai = sub.add_parser("ai", help="watch a saved AI play")
     p_ai.add_argument("--model", type=Path, default=Path("models/vision_fishing_agent.json"))
     p_ai.add_argument("--difficulty", type=float, default=1.0)
-    p_ai.add_argument("--lure-speed", type=float, default=0.25,
-                      help="0.05-1.0; lower values take longer to get a bite")
+    p_ai.add_argument("--rod", default="Heaven's Rod", help="exact rod name from simulator/rods.json")
+    p_ai.add_argument("--lure-speed", type=float, default=None,
+                      help="optional 0.05-1.5 override; normally use the selected rod's stat")
+    sub.add_parser("rods", help="list every rod in the local catalog")
     args = parser.parse_args()
     if args.command == "train":
         train(args.episodes, args.model, args.seed)
     elif args.command == "play":
-        play(None, args.difficulty, True, args.lure_speed)
+        play(None, args.difficulty, True, args.rod, args.lure_speed)
+    elif args.command == "ai":
+        play(args.model, args.difficulty, False, args.rod, args.lure_speed)
     else:
-        play(args.model, args.difficulty, False, args.lure_speed)
+        for rod in load_rods():
+            passive = rod.passive or "No listed passive"
+            print(f"{rod.name} | lure {rod.lure_speed:g}% | luck {rod.luck:g}% | "
+                  f"control {rod.control:g} | resilience {rod.resilience:g}% | "
+                  f"passive ({rod.passive_status}): {passive}")
 
 
 if __name__ == "__main__":
