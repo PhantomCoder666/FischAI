@@ -187,21 +187,25 @@ class FishingSim:
                 speed += float(conditional["amount"])
         speed *= getattr(self, "passive_progress_multiplier", 1.0)
         gain = (0.0065 if inside else -0.0045) * self.difficulty**0.15 * speed
-        for i, item in enumerate(self.effects.get("periodic_progress", [])):
-            condition = item.get("condition")
-            if condition == "night" and self.is_day:
-                continue
-            if condition == "daytime" and not self.is_day:
-                continue
-            if condition and "rainbow" in str(condition) and self.weather != "rainbow":
-                continue
-            if elapsed >= self.next_passive_ticks[i]:
-                if self.rng.random() <= float(item.get("chance", 1.0)):
-                    gain += float(item["amount"])
-                self.next_passive_ticks[i] += self.rng.uniform(item["interval_min"], item["interval_max"])
-        instant_chance = float(self.effects.get("instant_fill_chance", 0.0))
-        if instant_chance and self.rng.random() < instant_chance:
-            gain += 1.0
+        # The event engine owns timed auto procs for rods in its registry.
+        # Do not also run catalogue periodic/instant rules for those same rods.
+        engine_managed_auto = bool((self.passive_engine.config or {}).get("auto"))
+        if not engine_managed_auto:
+            for i, item in enumerate(self.effects.get("periodic_progress", [])):
+                condition = item.get("condition")
+                if condition == "night" and self.is_day:
+                    continue
+                if condition == "daytime" and not self.is_day:
+                    continue
+                if condition and "rainbow" in str(condition) and self.weather != "rainbow":
+                    continue
+                if elapsed >= self.next_passive_ticks[i]:
+                    if self.rng.random() <= float(item.get("chance", 1.0)):
+                        gain += float(item["amount"])
+                    self.next_passive_ticks[i] += self.rng.uniform(item["interval_min"], item["interval_max"])
+            instant_chance = float(self.effects.get("instant_fill_chance", 0.0))
+            if instant_chance and self.rng.random() < instant_chance:
+                gain += 1.0
         self.progress = float(np.clip(self.progress + gain, 0, 1))
         self.steps += 1
         self.caught = self.progress >= 1.0
