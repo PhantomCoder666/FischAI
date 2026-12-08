@@ -16,6 +16,21 @@ class RodPassiveTests(unittest.TestCase):
         effects = effects_for_rod("Kings Rod", passive, "documented")
         self.assertAlmostEqual(effects["weight_multiplier"], 1.30)
 
+    def test_purgatorial_black_fairy_catch_awards_four_soul_orbs(self):
+        passive = "+34% progress speed and +65% fish weight. Soul Judgement grants Purgatorial."
+        effects = effects_for_rod("Black Fairy", passive, "partial")
+        rod = Rod(name="Black Fairy", passive=passive, passive_status="partial",
+                  passive_effects=effects)
+        env = FishingEnvironment(rod=rod, seed=6)
+        env.rng = AlwaysLowRandom(6)
+        env.catch_mutations = ["Purgatorial"]
+        env.total_steps = 100
+        env.inside_steps = 100
+        value = env._resolve_catch()
+        self.assertEqual(env.catch_soul_orbs, 4)
+        self.assertGreater(value, 0)
+        self.assertIn("Black Fairy: 4 soul orbs", env.passive_events)
+
     def test_vineweaver_adds_ten_percent_progress_speed(self):
         effects = effects_for_rod("Vineweaver Rod", "+10% Forced Progress Speed.", "documented")
         self.assertAlmostEqual(effects["progress_speed"], 0.10)
