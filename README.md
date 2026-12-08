@@ -181,7 +181,7 @@ python -m real_game.demonstrations train
 python -m real_game.demonstrations predict --image "datasets/fisch_demos/frames/example.png"
 ```
 
-This uses OpenCV HOG shape features, HSV colour histograms and a k-nearest-neighbour classifier. It predicts HOLD, TAP or RELEASE labels; it is an experimental baseline, not yet connected to a live control loop.
+This uses downsampled grayscale and edge features, HSV colour histograms and a k-nearest-neighbour classifier. It predicts HOLD, TAP or RELEASE labels; it is an experimental baseline, not yet connected to a live control loop.
 
 The current screen tools do not yet reliably identify the real Fisch catch bar or fish, or send gameplay input. The visual Q-learning model is trained on the project's own synthetic minigame, not on live-game screenshots.
 
