@@ -63,6 +63,7 @@ class FishingSim:
             for i, item in enumerate(self.effects.get("periodic_progress", []))
         }
         self.catch_mutation = ""
+        self.catch_weight = 0.0
         self.passive_engine.start_round()
         self.passive_event = None
         self.passive_status = ""
@@ -185,10 +186,18 @@ class FishingSim:
         self.steps += 1
         self.caught = self.progress >= 1.0
         if self.caught:
-            for mutation in self.effects.get("mutations", []):
-                if self.rng.random() < float(mutation["chance"]):
-                    self.catch_mutation = mutation["name"]
-                    break
+            # A named mutation awarded by an event (e.g. Purgatorial) takes
+            # priority over the rod's ordinary end-of-catch mutation roll.
+            if not self.catch_mutation:
+                for mutation in self.effects.get("mutations", []):
+                    if self.rng.random() < float(mutation["chance"]):
+                        self.catch_mutation = mutation["name"]
+                        break
+            self.catch_weight = (
+                self.rng.uniform(1.0, 100.0)
+                * float(self.effects.get("weight_multiplier", 1.0))
+                * self.passive_weight_multiplier
+            )
         self.done = self.caught or self.progress <= 0.0 or self.steps >= 1800
         reward = (0.008 if inside else -0.006) + (1.0 if self.caught else 0.0)
         return self.observe_pixels(), reward, self.done
@@ -301,7 +310,9 @@ class FishingSim:
             if self.catch_mutation:
                 msg += f" - {self.catch_mutation}"
             if self.passive_weight_multiplier > 1.0:
-                msg += f" | weight x{self.passive_weight_multiplier:.2f}"
+                msg += f" | harpoon weight x{self.passive_weight_multiplier:.2f}"
+            if self.caught and self.catch_weight > 0:
+                msg += f" | simulated weight {self.catch_weight:.1f}"
             cv2.putText(frame, msg, (270, 525), cv2.FONT_HERSHEY_DUPLEX, 0.8,
                         (80, 230, 140) if self.caught else (80, 100, 245), 2)
         return frame
