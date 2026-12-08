@@ -57,6 +57,16 @@ class FishingSim:
             for i, item in enumerate(self.effects.get("periodic_progress", []))
         }
         self.catch_mutation = ""
+        # Visible passive projectiles/collectibles in this local minigame.
+        self.falling_objects = []
+        self.passive_hits = 0
+        self.passive_weight_multiplier = 1.0
+        self.next_falling_event = 0.0
+        falling = self.effects.get("falling_collectibles")
+        if falling:
+            self.next_falling_event = self.rng.uniform(
+                float(falling.get("interval_min", falling.get("interval", 1.0))),
+                float(falling.get("interval_max", falling.get("interval", 1.0))))
         self.shakes_required = self.rng.randint(3, 5)
         self.shakes_done = 0
         return self.observe_pixels()
@@ -81,6 +91,34 @@ class FishingSim:
         self.bar_v = damping * self.bar_v + target_accel
         self.bar_y = float(np.clip(self.bar_y + self.bar_v, self.control / 2, 1 - self.control / 2))
 
+        # Spawn and animate visible rod-passive projectiles/collectibles.
+        elapsed = self.steps / 60.0
+        falling = self.effects.get("falling_collectibles")
+        if falling and elapsed >= self.next_falling_event:
+            count = self.rng.randint(int(falling.get("count_min", 1)), int(falling.get("count_max", 1)))
+            for _ in range(count):
+                self.falling_objects.append({
+                    "y": self.rng.uniform(-0.12, -0.02),
+                    "x": self.rng.uniform(0.12, 0.88),
+                    "speed": self.rng.uniform(0.006, 0.014),
+                    "hit": False,
+                })
+            self.next_falling_event = elapsed + self.rng.uniform(
+                float(falling.get("interval_min", falling.get("interval", 1.0))),
+                float(falling.get("interval_max", falling.get("interval", 1.0))))
+        for obj in self.falling_objects:
+            obj["y"] += obj["speed"]
+            if not obj["hit"] and abs(obj["y"] - self.bar_y) <= self.control / 2:
+                obj["hit"] = True
+                self.passive_hits += 1
+                self.progress = min(1.0, self.progress + float(falling.get("hit_progress", 0.0)))
+            elif obj["y"] > 1.08:
+                obj["hit"] = True
+        self.falling_objects = [obj for obj in self.falling_objects if not obj["hit"]]
+        if falling and int(falling.get("weight_threshold", 0)) > 0:
+            if self.passive_hits >= int(falling["weight_threshold"]):
+                self.passive_weight_multiplier = float(falling.get("weight_multiplier", 1.0))
+
         # Fish has momentum, occasional direction changes, and difficulty-scaled bursts.
         if self.rng.random() < 0.035 * self.difficulty:
             self.fish_v += self.rng.uniform(-0.025, 0.025) * self.difficulty
@@ -95,7 +133,6 @@ class FishingSim:
         self.last_inside = inside
         speed = 1.0 + float(self.effects.get("progress_speed", 0.0))
         gain = (0.0065 if inside else -0.0045) * self.difficulty**0.15 * speed
-        elapsed = self.steps / 60.0
         for i, item in enumerate(self.effects.get("periodic_progress", [])):
             if elapsed >= self.next_passive_ticks[i]:
                 if self.rng.random() <= float(item.get("chance", 1.0)):
@@ -159,6 +196,25 @@ class FishingSim:
         cv2.circle(frame, ((left + right) // 2, fish_y), 13, (0, 220, 255), -1)
         cv2.circle(frame, ((left + right) // 2, fish_y), 13, (255, 255, 255), 2)
 
+        # Falling passive objects are drawn in the fishing track.
+        for obj in self.falling_objects:
+            ox = int(left + 18 + obj["x"] * (right - left - 36))
+            oy = int(top + 7 + obj["y"] * (bottom - top - 14))
+            if "harpoon" in self.rod.name.casefold():
+                cv2.line(frame, (ox, oy - 13), (ox, oy + 13), (80, 190, 255), 4)
+                cv2.line(frame, (ox - 5, oy + 7), (ox, oy + 13), (80, 190, 255), 2)
+                cv2.line(frame, (ox + 5, oy + 7), (ox, oy + 13), (80, 190, 255), 2)
+            else:
+                cv2.circle(frame, (ox, oy), 7, (80, 220, 255), -1)
+                cv2.circle(frame, (ox, oy), 10, (255, 245, 170), 1)
+        if self.effects.get("falling_collectibles"):
+            cv2.putText(frame, f"Passive hits: {self.passive_hits}", (720, 295),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.52, (130, 220, 245), 1)
+            threshold = int(self.effects["falling_collectibles"].get("weight_threshold", 0))
+            if threshold:
+                cv2.putText(frame, f"Weight bonus: {self.passive_weight_multiplier:.2f}x ({threshold} hits)",
+                            (690, 325), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (130, 220, 245), 1)
+
         # Progress meter.
         px, py, pw, ph = 650, 155, 34, 300
         cv2.rectangle(frame, (px, py), (px + pw, py + ph), (100, 110, 125), 2)
@@ -178,6 +234,8 @@ class FishingSim:
             msg = "FISH CAUGHT!" if self.caught else "FISH ESCAPED"
             if self.catch_mutation:
                 msg += f" - {self.catch_mutation}"
+            if self.passive_weight_multiplier > 1.0:
+                msg += f" | weight x{self.passive_weight_multiplier:.2f}"
             cv2.putText(frame, msg, (270, 525), cv2.FONT_HERSHEY_DUPLEX, 0.8,
                         (80, 230, 140) if self.caught else (80, 100, 245), 2)
         return frame
