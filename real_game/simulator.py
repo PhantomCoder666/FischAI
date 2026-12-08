@@ -369,7 +369,10 @@ def detect_screen(frame: np.ndarray) -> dict[str, float]:
 def state_key(obs: dict[str, float]) -> str:
     error = int(np.clip(round((obs["fish_y"] - obs["bar_y"]) * 12), -12, 12))
     progress = min(9, int(obs["progress"] * 10))
-    return f"{error},{progress}"
+    bar_missing = int(float(obs.get("bar_found", 1.0)) < 0.5)
+    fish_missing = int(float(obs.get("fish_found", 1.0)) < 0.5)
+    shake_prompt = int(float(obs.get("shake_prompt", 0.0)) > 0.5)
+    return f"{error},{progress},{bar_missing},{fish_missing},{shake_prompt}"
 
 
 class VisionQLearner:
@@ -379,53 +382,82 @@ class VisionQLearner:
         self.q: dict[str, list[float]] = {}
 
     def values(self, key: str):
-        return self.q.setdefault(key, [0.0, 0.0])
+        return self.q.setdefault(key, [0.0] * len(ACTIONS))
 
     def act(self, obs, epsilon=0.0):
+        epsilon = float(np.clip(epsilon, 0.0, 1.0))
         if self.rng.random() < epsilon:
-            return self.rng.randrange(2)
+            return self.rng.randrange(len(ACTIONS))
         values = self.values(state_key(obs))
-        return self.rng.choice([i for i, v in enumerate(values) if v == max(values)])
+        best = max(values)
+        return self.rng.choice([i for i, value in enumerate(values) if value == best])
 
     def update(self, obs, action, reward, next_obs, done, alpha=0.12, gamma=0.96):
+        if not 0 <= int(action) < len(ACTIONS):
+            raise ValueError("action index is outside the configured action set")
         old = self.values(state_key(obs))[action]
         future = 0.0 if done else max(self.values(state_key(next_obs)))
         self.values(state_key(obs))[action] = old + alpha * (reward + gamma * future - old)
 
     def save(self, path: Path, episodes: int):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"format": 1, "algorithm": "vision-tabular-q-learning",
-                                    "episodes": episodes, "actions": list(ACTIONS),
-                                    "q": self.q}, indent=2), encoding="utf-8")
+        payload = {"format": 2, "algorithm": "vision-tabular-q-learning",
+                   "episodes": episodes, "actions": list(ACTIONS), "q": self.q}
+        temporary = path.with_name(path.name + ".tmp")
+        temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        temporary.replace(path)
 
     @classmethod
     def load(cls, path: Path):
         data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("algorithm") != "vision-tabular-q-learning":
+            raise ValueError("File is not a supported vision fishing policy")
+        if data.get("actions") != list(ACTIONS):
+            raise ValueError("Saved vision policy action set does not match this version")
         model = cls()
-        model.q = {k: list(v) for k, v in data["q"].items()}
+        q_values = {}
+        for key, values in data.get("q", {}).items():
+            if not isinstance(values, list) or len(values) != len(ACTIONS):
+                raise ValueError(f"Invalid Q-values for state {key!r}")
+            q_values[str(key)] = [float(value) for value in values]
+        model.q = q_values
         return model, int(data.get("episodes", 0))
 
 
-def train(episodes: int, output: Path, seed: int = 7, rod_name: str = "Heaven's Rod"):
-    model = VisionQLearner(seed)
+def train(episodes: int, output: Path, seed: int = 7, rod_name: str = "Heaven's Rod",
+          resume: bool = False, checkpoint_every: int = 100):
+    if episodes < 1:
+        raise ValueError("episodes must be at least 1")
+    if checkpoint_every < 1:
+        raise ValueError("checkpoint_every must be at least 1")
+    previous_episodes = 0
+    if resume and output.exists():
+        model, previous_episodes = VisionQLearner.load(output)
+        print(f"Resumed visual policy after {previous_episodes} episodes.")
+    else:
+        model = VisionQLearner(seed)
     wins = 0
     for episode in range(1, episodes + 1):
-        difficulty = random.Random(seed + episode).uniform(0.7, 1.8)
-        env = FishingSim(seed=seed + episode, difficulty=difficulty, rod_name=rod_name)
+        global_episode = previous_episodes + episode
+        difficulty = random.Random(seed + global_episode).uniform(0.7, 1.8)
+        env = FishingSim(seed=seed + global_episode, difficulty=difficulty, rod_name=rod_name)
         # Train the catch-bar policy separately; the visible shake prompt is
         # handled by the Enter action in play/AI mode.
         env.phase = "FISHING"
         obs = env.observe_pixels()
-        epsilon = max(0.04, 1.0 - episode / max(1, episodes))
+        epsilon = max(0.04, 1.0 - global_episode / max(1, previous_episodes + episodes))
         while not env.done:
             action = model.act(obs, epsilon)
             next_obs, reward, done = env.step(action)
             model.update(obs, action, reward, next_obs, done)
             obs = next_obs
         wins += int(env.caught)
+        if episode % checkpoint_every == 0:
+            model.save(output, global_episode)
+            print(f"Visual checkpoint saved at episode {global_episode} -> {output}")
         if episode % max(1, episodes // 10) == 0 or episode == episodes:
-            print(f"episode {episode}/{episodes} | catch rate so far {wins / episode:.1%} | states {len(model.q)}")
-    model.save(output, episodes)
+            print(f"episode {global_episode} | catch rate this run {wins / episode:.1%} | states {len(model.q)}")
+    model.save(output, previous_episodes + episodes)
     print(f"Saved vision-based policy: {output} (trained with {rod_name})")
 
 
@@ -494,6 +526,9 @@ def main():
     p_train.add_argument("--seed", type=int, default=7)
     p_train.add_argument("--model", type=Path, default=Path("models/vision_fishing_agent.json"))
     p_train.add_argument("--rod", default="Heaven's Rod", help="rod used for catch-bar training")
+    p_train.add_argument("--resume", action="store_true", help="resume from the existing visual policy")
+    p_train.add_argument("--checkpoint-every", type=int, default=100,
+                         help="save a resumable checkpoint every N episodes")
     p_play = sub.add_parser("play", help="play the visual simulator yourself")
     p_play.add_argument("--difficulty", type=float, default=1.0)
     p_play.add_argument("--rod", default="Heaven's Rod", help="exact rod name from simulator/rods.json")
@@ -508,7 +543,8 @@ def main():
     sub.add_parser("rods", help="list every rod in the local catalog")
     args = parser.parse_args()
     if args.command == "train":
-        train(args.episodes, args.model, args.seed, args.rod)
+        train(args.episodes, args.model, args.seed, args.rod,
+              resume=args.resume, checkpoint_every=args.checkpoint_every)
     elif args.command == "play":
         play(None, args.difficulty, True, args.rod, args.lure_speed)
     elif args.command == "ai":
