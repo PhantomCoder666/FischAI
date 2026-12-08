@@ -16,6 +16,22 @@ class RodPassiveTests(unittest.TestCase):
         effects = effects_for_rod("Kings Rod", passive, "documented")
         self.assertAlmostEqual(effects["weight_multiplier"], 1.30)
 
+    def test_vineweaver_adds_ten_percent_progress_speed(self):
+        effects = effects_for_rod("Vineweaver Rod", "+10% Forced Progress Speed.", "documented")
+        self.assertAlmostEqual(effects["progress_speed"], 0.10)
+
+    def test_toxic_spire_pre_rolls_toxic_fish_and_paralyzes_it(self):
+        passive = "Toxic 25%×6"
+        effects = effects_for_rod("Toxic Spire Rod", passive, "documented")
+        rod = Rod(name="Toxic Spire Rod", passive=passive, passive_status="documented",
+                  passive_effects=effects)
+        env = FishingEnvironment(rod=rod, seed=2)
+        env.rng = AlwaysLowRandom(2)
+        env.reset()
+        self.assertTrue(env.toxic_spire_active)
+        self.assertEqual(env.stun_steps, env.max_steps)
+        self.assertIn("Toxic Spire: Toxic fish paralyzed", env.passive_events)
+
     def test_lost_rod_window_covers_current_and_next_catch(self):
         passive = "After a Perfect Catch, your current and next catches have a 36% chance for the Lost mutation."
         effects = effects_for_rod("The Lost Rod", passive, "documented")
