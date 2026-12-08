@@ -2068,10 +2068,10 @@
       "control": 0.1,
       "resilience": 35,
       "max_weight_kg": null,
-      "passive": "+55% progress speed and +65% fish weight. Special projectile events can be parried twice for bonus progress; missed parries temporarily penalize control and progress. Mutation and ghost details are not fully modeled yet.",
+      "passive": "+45% progress speed and +10% forced progress speed; +65% fish weight. Special projectile events can be parried twice for bonus progress; missed parries temporarily penalize control and progress. Mutation, slash and ghost details are not fully modeled yet.",
       "passive_status": "partial",
       "source_url": "https://rowikis.com/fisch/rods/oppressor/",
-      "source_note": "Stats and core parry loop added from Fisch Wiki summary; slash/ghost/mutation details remain unimplemented.",
+      "source_note": "Core parry loop and rod stats added from Fisch Wiki summary; slash/ghost/mutation details remain unimplemented.",
       "wiki_description": "A high-power rod with a two-stage projectile parry.",
       "passive_source_url": "https://rowikis.com/fisch/rods/oppressor/"
     },
