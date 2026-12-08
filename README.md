@@ -143,7 +143,8 @@ python -m real_game.simulator play --rod "Halibut Harpoon"
 
 **Accuracy note:** this is broad simulator coverage, not a claim that every
 Fisch rod passive is now an exact recreation. Some effects are approximations,
-and complex mechanics still need work: Stellarwave Melody's Zodiac Wheel,
+and complex mechanics still need work: Stellarwave Melody's complete 12-sign
+wheel rewards and post-catch effects,
 mastery-specific bonuses, some cross-catch counters and reward tables (including fully materializing extra fish), weather
 and location conditions, extra-fish selection from the live pool, and
 multi-stage boss encounters. The simulator is an offline Fisch-style model;
