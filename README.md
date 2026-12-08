@@ -125,7 +125,8 @@ The project includes `simulator/passive_engine.py`, an event scheduler used by t
 The current registry contains rules for selected rods, including:
 
 - **Player-timed events:** Record Breaker rhythm checks; Oppressor's two-stage parry; Black Fairy's Soul Judgement; Stellarwave Melody's full 12-sign cycle and completion rewards; and prompts for Apollo's Sunshot, Ancient Idol Rod and Rod of the Eternal King.
-- **Additional rod mechanics:** The Lost Rod's current-and-next-catch mutation window; Kings Rod's 30% larger-fish bonus; Vineweaver's approximated forced-progress bonus; and Toxic Spire's pre-rolled Toxic paralysis and progress boost.
+- **Additional rod mechanics:** Black Fairy's approximate soul-orb cash payout; The Lost Rod's current-and-next-catch mutation window; Kings Rod's 30% larger-fish bonus; Vineweaver's approximated forced-progress bonus; and Toxic Spire's pre-rolled Toxic paralysis and progress boost.
+- **Conditional effects:** automatic passives and progress effects can now respect modeled day/night and rainbow-weather conditions, including Dreambreaker's night-only slash.
 - **Automatic event approximations:** selected attacks or progress effects for Trident Rod, Leviathan's Fang Rod, Evil Pitchfork, Nates Blade, Breeze Caster, Dreambreaker, Free Spirit Rod, Azure of Lagoon, Cerulean Fang Rod, Igneous Rupturer, Cryolash, Zeus's Thundermaul, Treasure Rod, Poseidon Rod, Great Dreamer Rod, Kraken Rod, Rod of the Forgotten Fang, Celestial Rod, Duskwire and Scalding Hook.
 - **Falling objects:** Astralhook Rod stars and Halibut Harpoon volleys are handled by a separate visual falling-object mechanic in `real_game/simulator.py`.
 
@@ -196,7 +197,7 @@ Run the unit tests from the repository root:
 python -m unittest discover -s tests -v
 ```
 
-Tests are a development aid, not proof that the simulator matches Fisch. The project should be tested locally after changes; do not assume a GitHub commit means the code has been executed successfully.
+Tests are a development aid, not proof that the simulator matches Fisch. A GitHub Actions workflow is configured to run the suite on pushes to the development branch and pull requests to main. Test results still need to be checked; do not assume a GitHub commit means the code has been executed successfully.
 
 ## Roadmap
 
