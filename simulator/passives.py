@@ -118,7 +118,7 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
         }
     if name.casefold() == "halibut harpoon":
         effects["falling_collectibles"] = {
-            "interval": 5.0, "count_min": 15, "count_max": 35,
+            "interval": 5.0, "count_min": 15, "count_max": 35, "start_immediately": True,
             "hit_progress": 0.01, "weight_threshold": 15, "weight_multiplier": 1.7,
             "label": "Harpoon Volley"
         }
