@@ -26,7 +26,6 @@ RULES: dict[str, dict[str, Any]] = {
     "free spirit rod": {"auto": "slash", "cadence_min": 4, "cadence_max": 8, "chance": .35, "progress": .025},
     "azure of lagoon": {"auto": "slash", "cadence_min": 4, "cadence_max": 8, "chance": .25, "progress": .025},
     "cerulean fang rod": {"auto": "slash", "cadence_min": 3, "cadence_max": 6, "chance": .20, "progress": .03},
-    "ig neous rupturer": {"auto": "eruption", "cadence_min": 5, "cadence_max": 9, "chance": .50, "progress": .04},
     "igneous rupturer": {"auto": "eruption", "cadence_min": 5, "cadence_max": 9, "chance": .50, "progress": .04},
     "cryolash": {"auto": "icicle", "cadence_min": 4, "cadence_max": 7, "chance": .50, "progress": .035, "stun": .25},
     "zeus's thundermaul": {"auto": "lightning", "cadence": 4, "chance": 1, "progress": .03},
