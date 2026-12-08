@@ -1,8 +1,8 @@
 {
   "catalog_name": "Fisch Wiki rods and passives",
-  "catalog_version": 4,
-  "updated": "2026-12-05",
-  "coverage": "All 142 rods on the selected Fisch Wiki rods index plus Astralhook Rod and Halibut Harpoon from current Fisch Wiki pages. 132 entries have passive details documented, 11 pages explicitly show no passive, and Bloomspire is partial because its wiki page is a stub with upgrade-dependent variants. Passive facts use source links per entry; some recently added rods use linked secondary guides where the wiki page omits the mechanics.",
+  "catalog_version": 5,
+  "updated": "2026-12-08",
+  "coverage": "All 142 rods on the selected Fisch Wiki rods index plus Astralhook Rod and Halibut Harpoon from current Fisch Wiki pages. 132 entries have passive details documented, 11 pages explicitly show no passive, and Bloomspire is partial because its wiki page is a stub with upgrade-dependent variants. Passive facts use source links per entry; some recently added rods use linked secondary guides where the wiki page omits the mechanics. Added partial event-passive entries for Record Breaker, Oppressor, and Black Fairy.",
   "sources": [
     {
       "title": "Rods | Fisch Wiki",
@@ -2046,6 +2046,48 @@
       "source_note": "Stats and rod-mode passive summary from the Fisch Wiki; bait-dependent effects and harpoon-gun mode are not represented by the catch-bar simulator.",
       "wiki_description": "A rod and harpoon hybrid with mutation, weight, and harpoon volley effects.",
       "passive_source_url": "https://fisch.wiki/wiki/halibut-harpoon/"
+    },
+    {
+      "name": "Record Breaker",
+      "lure_speed": 120,
+      "luck": 260,
+      "control": 0.1,
+      "resilience": 35,
+      "max_weight_kg": null,
+      "passive": "Rhythm checks begin during the fishing minigame. Successful checks build Flowstate Energy; critical hits add extra energy and progress. At 7 energy, enter Locked In for a temporary buff. Check cadence and exact buff values are approximated in this simulator.",
+      "passive_status": "partial",
+      "source_url": "https://rowikis.com/fisch/rods/record-breaker/",
+      "source_note": "Added as a partial entry; simulator event cadence is configurable approximation pending in-game verification.",
+      "wiki_description": "A rhythm-focused rod that builds Flowstate Energy.",
+      "passive_source_url": "https://rowikis.com/fisch/rods/record-breaker/"
+    },
+    {
+      "name": "Oppressor",
+      "lure_speed": 300,
+      "luck": 310,
+      "control": 0.1,
+      "resilience": 35,
+      "max_weight_kg": null,
+      "passive": "+55% progress speed and +65% fish weight. Special projectile events can be parried twice for bonus progress; missed parries temporarily penalize control and progress. Mutation and ghost details are not fully modeled yet.",
+      "passive_status": "partial",
+      "source_url": "https://rowikis.com/fisch/rods/oppressor/",
+      "source_note": "Stats and core parry loop added from Fisch Wiki summary; slash/ghost/mutation details remain unimplemented.",
+      "wiki_description": "A high-power rod with a two-stage projectile parry.",
+      "passive_source_url": "https://rowikis.com/fisch/rods/oppressor/"
+    },
+    {
+      "name": "Black Fairy",
+      "lure_speed": 188,
+      "luck": 288,
+      "control": 0.08,
+      "resilience": 28,
+      "max_weight_kg": null,
+      "passive": "+34% progress speed and +65% fish weight. Soul Judgement appears periodically; align the catch bar and press F for +55% progress and a chance for Purgatorial. Soul-orb cash rewards and mastery buffs are not yet modeled.",
+      "passive_status": "partial",
+      "source_url": "https://rowikis.com/fisch/rods/black-fairy/",
+      "source_note": "Core Soul Judgement event added; soul-orb and mastery effects remain unimplemented.",
+      "wiki_description": "A soul-themed rod with a timed Soul Judgement event.",
+      "passive_source_url": "https://rowikis.com/fisch/rods/black-fairy/"
     }
   ]
 }
