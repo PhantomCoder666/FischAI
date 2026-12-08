@@ -68,7 +68,7 @@ Hold the **left mouse button** or **SPACE** to move the catch zone upward; relea
 Train the vision-based policy:
 
 ```powershell
-python -m real_game.simulator train --episodes 500
+python -m real_game.simulator train --episodes 100
 ```
 
 Watch the trained policy:
