@@ -1,0 +1,140 @@
+"""Train a lightweight action classifier from manually labelled screenshots.
+
+The model predicts labels only. It does not send input to the game or control a client.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+LABEL_TO_ID = {"HOLD": 0, "TAP": 1, "RELEASE": 2}
+ID_TO_LABEL = {value: key for key, value in LABEL_TO_ID.items()}
+IMAGE_SIZE = (64, 64)
+
+
+def extract_features(frame: np.ndarray) -> np.ndarray:
+    """Combine HOG shape features with a compact HSV colour histogram."""
+    if frame is None or frame.size == 0 or frame.ndim != 3 or frame.shape[2] != 3:
+        raise ValueError("Expected a non-empty BGR screenshot")
+    resized = cv2.resize(frame, IMAGE_SIZE, interpolation=cv2.INTER_AREA)
+    gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY)
+    hog = cv2.HOGDescriptor((64, 64), (16, 16), (8, 8), (8, 8), 9)
+    shape_features = hog.compute(gray).reshape(-1)
+    hsv = cv2.cvtColor(resized, cv2.COLOR_BGR2HSV)
+    colour_histogram = cv2.calcHist([hsv], [0, 1, 2], None, [8, 4, 4],
+                                    [0, 180, 0, 256, 0, 256]).reshape(-1)
+    cv2.normalize(colour_histogram, colour_histogram, alpha=1.0, norm_type=cv2.NORM_L1)
+    return np.concatenate((shape_features, colour_histogram)).astype(np.float32)
+
+
+def load_examples(dataset: Path) -> tuple[np.ndarray, np.ndarray, dict[str, int]]:
+    """Read recorder CSV rows, skipping missing or unreadable image files."""
+    labels_file = dataset / "labels.csv"
+    if not labels_file.exists():
+        raise FileNotFoundError(f"No labels.csv found in {dataset}")
+    features: list[np.ndarray] = []
+    targets: list[int] = []
+    counts = {label: 0 for label in LABEL_TO_ID}
+    with labels_file.open("r", newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        required = {"image", "label"}
+        if not reader.fieldnames or not required.issubset(reader.fieldnames):
+            raise ValueError("labels.csv must contain image and label columns")
+        for row in reader:
+            label = str(row.get("label", "")).strip().upper()
+            if label not in LABEL_TO_ID:
+                continue
+            image_path = dataset / str(row.get("image", ""))
+            frame = cv2.imread(str(image_path))
+            if frame is None:
+                continue
+            features.append(extract_features(frame))
+            targets.append(LABEL_TO_ID[label])
+            counts[label] += 1
+    if not features:
+        raise ValueError("No usable labelled screenshots were found")
+    return np.vstack(features), np.asarray(targets, dtype=np.float32).reshape(-1, 1), counts
+
+
+def _metadata_path(model_path: Path) -> Path:
+    return model_path.with_suffix(".labels.json")
+
+
+def train(dataset: Path, output: Path) -> int:
+    samples, responses, counts = load_examples(dataset)
+    if len(samples) < 2:
+        raise ValueError("Record at least two labelled screenshots before training")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    neighbours = min(3, len(samples))
+    classifier = cv2.ml.KNearest_create()
+    classifier.setDefaultK(neighbours)
+    classifier.train(samples, cv2.ml.ROW_SAMPLE, responses)
+    temporary_model = output.with_name(output.stem + ".tmp" + output.suffix)
+    classifier.save(str(temporary_model))
+    temporary_model.replace(output)
+    metadata = {
+        "format": 1,
+        "algorithm": "opencv-knn-hog-hsv",
+        "labels": {str(value): label for label, value in LABEL_TO_ID.items()},
+        "sample_count": int(len(samples)),
+        "neighbours": neighbours,
+        "feature_length": int(samples.shape[1]),
+        "class_counts": counts,
+    }
+    metadata_path = _metadata_path(output)
+    temporary_metadata = metadata_path.with_name(metadata_path.name + ".tmp")
+    temporary_metadata.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    temporary_metadata.replace(metadata_path)
+    print(f"Trained on {len(samples)} screenshots: {counts}")
+    print(f"Saved demonstration classifier to {output}")
+    return int(len(samples))
+
+
+def predict(model_path: Path, image_path: Path) -> tuple[str, float]:
+    metadata_path = _metadata_path(model_path)
+    if not model_path.exists() or not metadata_path.exists():
+        raise FileNotFoundError("Model or its .labels.json metadata file is missing")
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if metadata.get("algorithm") != "opencv-knn-hog-hsv":
+        raise ValueError("Unsupported demonstration model")
+    frame = cv2.imread(str(image_path))
+    if frame is None:
+        raise FileNotFoundError(f"Could not read screenshot: {image_path}")
+    features = extract_features(frame).reshape(1, -1)
+    if features.shape[1] != int(metadata["feature_length"]):
+        raise ValueError("Screenshot feature shape does not match the saved model")
+    classifier = cv2.ml.KNearest_load(str(model_path))
+    _, results, _, distances = classifier.findNearest(
+        features, int(metadata["neighbours"]))
+    label_id = str(int(round(float(results[0, 0]))))
+    label = metadata["labels"].get(label_id)
+    if label is None:
+        raise ValueError(f"Model returned unknown action ID: {label_id}")
+    distance = float(distances[0, 0])
+    return label, distance
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Learn from manually labelled fishing screenshots")
+    sub = parser.add_subparsers(dest="command", required=True)
+    p_train = sub.add_parser("train", help="train a k-nearest-neighbour action classifier")
+    p_train.add_argument("--dataset", type=Path, default=Path("datasets/fisch_demos"))
+    p_train.add_argument("--output", type=Path, default=Path("models/demonstration_knn.yml"))
+    p_predict = sub.add_parser("predict", help="predict a label for one screenshot")
+    p_predict.add_argument("--model", type=Path, default=Path("models/demonstration_knn.yml"))
+    p_predict.add_argument("--image", type=Path, required=True)
+    args = parser.parse_args()
+    if args.command == "train":
+        train(args.dataset, args.output)
+    else:
+        label, distance = predict(args.model, args.image)
+        print(f"Predicted action: {label} | nearest-neighbour distance: {distance:.4f}")
+
+
+if __name__ == "__main__":
+    main()
