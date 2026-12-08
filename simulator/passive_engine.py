@@ -14,6 +14,7 @@ from typing import Any
 # event: player-timed event; auto: passive progress proc; cadence: seconds
 RULES: dict[str, dict[str, Any]] = {
     "record breaker": {"event": "rhythm", "first": 1.5, "cadence": 10.0, "window": 2.5, "tol": .085},
+    "stellarwave melody": {"event": "zodiac", "first": 1.5, "cadence": 1.5, "window": 2.5, "tol": .10},
     "oppressor": {"event": "parry", "first_min": 8, "first_max": 15, "cadence_min": 8, "cadence_max": 15, "window": 2, "tol": .10},
     "black fairy": {"event": "judgement", "first_min": 5, "first_max": 8, "cadence_min": 5, "cadence_max": 8, "window": 2.5, "tol": .09},
     "trident rod": {"auto": "stab", "cadence": 3.0, "chance": .30, "progress": .06, "stun": .4},
@@ -121,7 +122,7 @@ class PassiveEngine:
                 "judgement": "SOUL JUDGEMENT — align and press F",
                 "charge": "SUNSHOT CHARGE — align and press F",
                 "idol": "IDOL'S JUDGEMENT — align and press F",
-                "royal_escort": "ROYAL ESCORT — align and press F",
+                "royal_escort": "ROYAL ESCORT — align and press F",\n                "zodiac": "ZODIAC SIGN — align and press F",
             }.get(kind, "SPECIAL EVENT — press F")
 
         if special and self.event:
