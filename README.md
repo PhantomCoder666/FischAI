@@ -50,6 +50,42 @@ Select the same UI region. While playing, focus the preview window and press **1
 
 The labels are manually supplied examples, not automatically inferred actions. The current screen tools are a first capture/inspection stage: they do not yet recognise the fishing bar or fish, train a PyTorch model, or control Roblox. The existing simulator policy is not directly compatible with the real game's visual state. Build and validate perception from recorded screenshots before considering any game-specific integration, and follow Roblox and Fisch rules.
 
+
+## OpenCV visual fishing simulator (new)
+
+This is a separate, local training prototype. It draws an original Fisch-inspired fishing minigame with a moving fish marker, a controllable catch zone, and a progress meter. It is deliberately labelled **Fisch-style**, not an exact recreation: the current movement and UI parameters are approximations that need comparison with real, permitted gameplay footage.
+
+The key experiment is that the training agent receives positions detected from the rendered image by OpenCV, rather than the simulator's hidden state. It uses a small tabular Q-learning policy (not PyTorch yet).
+
+Play the simulator yourself:
+
+```powershell
+python -m real_game.simulator play
+```
+
+Hold the **left mouse button** or **SPACE** to move the catch zone upward; release to move it downward. Press **Q** to quit. Press **R** after a round ends to restart.
+
+Train the vision-based policy:
+
+```powershell
+python -m real_game.simulator train --episodes 500
+```
+
+Watch the trained policy:
+
+```powershell
+python -m real_game.simulator ai
+```
+
+The model is saved to `models/vision_fishing_agent.json`. Increase difficulty with `--difficulty 1.5` when playing or watching the AI. Training is local and does not connect to Roblox or send game input.
+
+### Current limitations
+
+- This is a first visual prototype, not a frame-perfect Fisch replica.
+- The current agent is tabular Q-learning over OpenCV-detected fish/bar/progress positions; it is not a neural network or PyTorch model.
+- Boss challenge simulations, richer fish movement profiles, rod ability effects, and a CNN-based visual model are future stages.
+- Transfer to real Fisch has not been demonstrated. It will require testing against visible gameplay screenshots and manually labelled examples.
+
 ## Rod catalog
 
 `simulator/rods.json` contains the project's rod reference data and source links. Game balance and wiki details can change, so verify them in-game before relying on them.
