@@ -165,8 +165,7 @@ class FishingEnvironment:
             self.forced_progress_level = min(float(forced["cap"]), self.forced_progress_level + ramp) if inside else max(0.0, self.forced_progress_level - ramp)
         delta = (0.012 if inside else -0.008) * speed
         passive_gain = self._passive_progress()
-        forced_gain = (self.forced_progress_level * self.STEP_SECONDS
-                       * float(self.effects.get("forced_progress_multiplier", 1.0)))
+        forced_gain = self.forced_progress_level * self.STEP_SECONDS
         self.catch_progress = max(0.0, min(1.0, self.catch_progress + delta + passive_gain + forced_gain))
         reward = delta + passive_gain + forced_gain
         self.catch_completed = self.catch_progress >= 1
