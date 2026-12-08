@@ -48,7 +48,7 @@ python -m real_game.record
 
 Select the same UI region. While playing, focus the preview window and press **1** to label a frame HOLD, **2** for TAP, **3** for RELEASE, **S** to skip, or **Q** to stop. Images and labels are saved under `datasets/fisch_demos/` in `frames/` and `labels.csv`.
 
-The labels are manually supplied examples, not automatically inferred actions. The current screen tools are a first capture/inspection stage: they do not yet recognise the fishing bar or fish, train a PyTorch model, or control Roblox. The existing simulator policy is not directly compatible with the real game's visual state. Build and validate perception from recorded screenshots before considering any game-specific integration, and follow Roblox and Fisch rules.
+The labels are manually supplied examples, not automatically inferred actions. The live-screen preview and recorder still only capture visible pixels; they do not yet detect the live Roblox fishing bar, train a PyTorch model, or control Roblox. The separate synthetic simulator below has an OpenCV detector for its own rendered UI and a small Q-learning policy. Its policy is not yet compatible with real-game screenshots. Build and validate perception from recorded screenshots before considering any game-specific integration, and follow Roblox and Fisch rules.
 
 
 ## OpenCV visual fishing simulator (new)
