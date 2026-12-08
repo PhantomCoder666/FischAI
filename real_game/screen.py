@@ -85,6 +85,8 @@ def inspect(monitor_index: int = 1, fps: int = 15, calibrate: bool = False,
                          for name in ("H low", "S low", "V low")]
                 upper = [cv2.getTrackbarPos(name, "HSV calibration")
                          for name in ("H high", "S high", "V high")]
+                lower[1] = min(lower[1], upper[1])
+                lower[2] = min(lower[2], upper[2])
 
             mask = hsv_mask(roi, lower, upper)
             objects = find_color_objects(mask, min_area=min_area)
