@@ -1,4 +1,4 @@
-"""Small Windows entry point for the FischAI visible-screen app."""
+"""Windows entry point for FischAI's supervised live-learning app."""
 
 from __future__ import annotations
 
@@ -9,16 +9,16 @@ from tkinter import messagebox
 
 def main() -> None:
     try:
-        from real_game.screen import main as run_screen_watcher
-        run_screen_watcher()
-    except Exception as exc:  # show useful feedback in a windowed executable
+        from real_game.live_learning import main as run_live_learning
+        run_live_learning()
+    except Exception as exc:
         details = traceback.format_exc()
         try:
             root = tk.Tk()
             root.withdraw()
             messagebox.showerror(
                 "FischAI could not start",
-                f"{exc}\n\nCheck that Fisch is visible and try again.\n\nDetails:\n{details[-2500:]}",
+                f"{exc}\\n\\nMake sure the game is visible and try again.\\n\\nDetails:\\n{details[-2500:]}",
             )
             root.destroy()
         except Exception:
