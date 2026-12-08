@@ -232,6 +232,11 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
                                     {"name": "Serene", "chance": 0.03, "multiplier": 8.5}]
     if name.casefold() == "the lost rod":
         effects["lost_mutation_window"] = {"catches": 2, "mutation": "Lost", "chance": 0.36}
+    if name.casefold() == "vineweaver rod":
+        effects["forced_progress_multiplier"] = 1.10
+    if name.casefold() == "toxic spire rod":
+        effects["toxic_spire"] = {"toxic_chance": 0.25, "mutation": "Toxic",
+                                  "mutation_multiplier": 6.0, "progress_speed_bonus": 0.70}
     if name.casefold() == "verdant shear rod":
         effects["tree_bonus"] = {"chance": 0.20, "multiplier": 3.0}
 
