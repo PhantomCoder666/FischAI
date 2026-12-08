@@ -65,6 +65,7 @@ class FishingEnvironment:
         self.passive_events: list[str] = []
         self.catch_value = 0.0
         self.catch_mutations: list[str] = []
+        self.catch_soul_orbs = 0
         self.catch_weight = 0.0
         self.catch_rarity = ""
         self.catch_perfect = False
@@ -101,6 +102,7 @@ class FishingEnvironment:
             "catch_progress": self.catch_progress,
             "catch_value": self.catch_value,
             "catch_mutation": ", ".join(self.catch_mutations),
+            "catch_soul_orbs": self.catch_soul_orbs,
             "catch_weight": self.catch_weight,
             "catch_rarity": self.catch_rarity,
             "passive_event": self.passive_events[-1] if self.passive_events else "",
@@ -496,6 +498,16 @@ class FishingEnvironment:
             copies = 3 if self.weather == "clear" else 2
             value *= copies
             self.passive_events.append(f"Lucid catch duplicated {copies}x")
+        soul_orbs = self.effects.get("soul_orbs")
+        if soul_orbs:
+            if "Purgatorial" in self.catch_mutations:
+                self.catch_soul_orbs = int(soul_orbs["purgatorial_count"])
+            elif self.rng.random() < float(soul_orbs["chance"]):
+                self.catch_soul_orbs = self.rng.randint(
+                    int(soul_orbs["count_min"]), int(soul_orbs["count_max"]))
+            if self.catch_soul_orbs:
+                value += value * float(soul_orbs["value_fraction"]) * self.catch_soul_orbs
+                self.passive_events.append(f"Black Fairy: {self.catch_soul_orbs} soul orbs")
         self.last_catch_value = value
         return value
 
