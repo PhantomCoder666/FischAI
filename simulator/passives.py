@@ -79,8 +79,7 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
     # exact interval and amount are not lost in prose ordering.
     if name.casefold() == "astralhook rod":
         effects["progress_speed"] = 0.15
-        effects["periodic_progress"] = [{"interval_min": 1.2, "interval_max": 2.4,
-                                         "amount": 0.15, "label": "Falling Star"}]
+        effects["periodic_progress"] = []  # Rendered falling stars award this progress on collision.
         effects["astral_pool"] = {"after_catches": 15, "duration_seconds": 45,
                                   "chance_min": 0.75, "chance_max": 1.0,
                                   "mutation": "Astral", "multiplier": 3.0}
@@ -110,7 +109,18 @@ def effects_for_rod(name: str, passive: str, status: str) -> dict[str, Any]:
         effects["perfect_luck_stack"] = {"perfect_bonus": 0.5, "max_stacks": 3, "duration_seconds": 120}
     if name.casefold() == "nocturnal rod":
         effects["ignores_time_preference"] = True
+    # Visual event passives: projectiles fall through the catch-bar track.
+    if name.casefold() == "astralhook rod":
+        effects["falling_collectibles"] = {
+            "interval_min": 1.2, "interval_max": 2.4, "count_min": 1, "count_max": 1,
+            "hit_progress": 0.15, "label": "Falling Star"
+        }
     if name.casefold() == "halibut harpoon":
+        effects["falling_collectibles"] = {
+            "interval": 5.0, "count_min": 15, "count_max": 35, "start_immediately": True,
+            "hit_progress": 0.01, "weight_threshold": 15, "weight_multiplier": 1.7,
+            "label": "Harpoon Volley"
+        }
         effects["weight_multiplier"] = 1.20
         effects["mutations"] = [
             {"name": "Bathyal", "chance": 0.20, "multiplier": 7.0},
@@ -298,6 +308,8 @@ def modeled_effect_summary(effects: dict[str, Any]) -> list[str]:
         summary.append("perfect-catch mutation proc")
     if effects.get("harpoon_volley"):
         summary.append("harpoon volleys and weight bonus")
+    if effects.get("falling_collectibles"):
+        summary.append("visible falling " + effects["falling_collectibles"].get("label", "passive objects"))
     if effects.get("blaze_stages"):
         summary.append("perfect-catch Blaze stages")
     if effects.get("day_night_progress"):
