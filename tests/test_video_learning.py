@@ -38,7 +38,7 @@ class VideoLearningTests(unittest.TestCase):
             rows = []
             for index, label in enumerate(("TAP", "TAP", "HOLD", "HOLD")):
                 name = f"clip_{index}.mp4"
-                self._write_clip(clips / name, 0 if label == "TAP" else 5)
+                self._write_clip(clips / name, index if label == "TAP" else index + 5)
                 rows.append([f"clips/{name}", label, "0.1", 8, 8, index])
             with (dataset / "clips.csv").open("w", newline="", encoding="utf-8") as handle:
                 writer = csv.writer(handle)
