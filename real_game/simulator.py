@@ -21,11 +21,14 @@ ACTIONS = ("RELEASE", "HOLD")
 
 class FishingSim:
     def __init__(self, seed: int | None = None, difficulty: float = 1.0,
-                 control: float = 0.22, resilience: float = 0.5):
+                 control: float = 0.22, resilience: float = 0.5,
+                 lure_speed: float = 0.25):
         self.rng = random.Random(seed)
         self.difficulty = max(0.5, min(3.0, difficulty))
         self.control = max(0.08, min(0.48, control))
         self.resilience = max(0.0, min(1.0, resilience))
+        # Lower lure speed means a longer wait before the bite prompt.
+        self.lure_speed = max(0.05, min(1.0, lure_speed))
         self.reset()
 
     def reset(self):
@@ -38,11 +41,26 @@ class FishingSim:
         self.done = False
         self.caught = False
         self.last_inside = False
+        self.phase = "WAITING"
+        self.bite_timer = int(75 + (1.0 - self.lure_speed) * 255)
+        self.shakes_required = self.rng.randint(3, 5)
+        self.shakes_done = 0
         return self.observe_pixels()
 
-    def step(self, action: int):
+    def step(self, action: int, enter: bool = False):
         if self.done:
             return self.observe_pixels(), 0.0, True
+        if self.phase == "WAITING":
+            self.bite_timer -= 1
+            if self.bite_timer <= 0:
+                self.phase = "SHAKE"
+            return self.observe_pixels(), 0.0, False
+        if self.phase == "SHAKE":
+            if enter:
+                self.shakes_done += 1
+                if self.shakes_done >= self.shakes_required:
+                    self.phase = "FISHING"
+            return self.observe_pixels(), 0.0, False
         # Holding moves the control zone upward; releasing lets it drift down.
         target_accel = -0.0032 if action == 1 else 0.0022
         damping = 0.78 + self.resilience * 0.16
@@ -72,8 +90,23 @@ class FishingSim:
         frame = np.zeros((HEIGHT, WIDTH, 3), dtype=np.uint8)
         frame[:] = (24, 29, 39)
         cv2.putText(frame, title, (36, 45), cv2.FONT_HERSHEY_DUPLEX, 0.9, (240, 244, 250), 2)
-        cv2.putText(frame, "Hold LEFT MOUSE / SPACE to move up | release to move down | Q quit",
-                    (36, 78), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (170, 184, 200), 1)
+        if self.phase == "WAITING":
+            cv2.putText(frame, "Waiting for a bite...", (340, 300),
+                        cv2.FONT_HERSHEY_DUPLEX, 0.9, (120, 210, 245), 2)
+            cv2.putText(frame, f"Lure speed: {self.lure_speed:.2f} (lower = longer wait)",
+                        (300, 335), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (180, 195, 210), 1)
+        elif self.phase == "SHAKE":
+            cv2.rectangle(frame, (265, 205), (695, 390), (35, 25, 45), -1)
+            cv2.rectangle(frame, (265, 205), (695, 390), (255, 0, 255), 5)
+            cv2.putText(frame, "SHAKE!", (390, 265), cv2.FONT_HERSHEY_DUPLEX,
+                        1.25, (255, 100, 255), 3)
+            cv2.putText(frame, "Press ENTER", (365, 315), cv2.FONT_HERSHEY_DUPLEX,
+                        0.9, (245, 245, 245), 2)
+            cv2.putText(frame, f"{self.shakes_done}/{self.shakes_required} presses",
+                        (365, 355), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (180, 220, 240), 2)
+        else:
+            cv2.putText(frame, "FISHING: hold mouse / SPACE to move up; release to move down",
+                        (36, 78), cv2.FONT_HERSHEY_SIMPLEX, 0.43, (170, 184, 200), 1)
 
         left, top, right, bottom = TRACK
         cv2.rectangle(frame, (left, top), (right, bottom), (70, 82, 99), 2)
@@ -140,7 +173,13 @@ def detect_screen(frame: np.ndarray) -> dict[str, float]:
     bar_y = _largest_center(bar_mask)
     fish_y = _largest_center(fish_mask)
     span = float(bottom - top - 14)
+    # The shake prompt has a distinctive magenta border, detected from pixels.
+    prompt_roi = frame[195:400, 255:705]
+    shake_pixels = ((prompt_roi[:, :, 0] > 200) & (prompt_roi[:, :, 1] < 100) &
+                    (prompt_roi[:, :, 2] > 200))
+    shake_prompt = float(np.count_nonzero(shake_pixels) > 100)
     result = {
+        "shake_prompt": shake_prompt,
         "bar_y": float(np.clip(((bar_y or span / 2) - 7) / span, 0, 1)),
         "fish_y": float(np.clip(((fish_y or span / 2) - 7) / span, 0, 1)),
         "bar_found": float(bar_y is not None),
@@ -201,6 +240,9 @@ def train(episodes: int, output: Path, seed: int = 7):
     for episode in range(1, episodes + 1):
         difficulty = random.Random(seed + episode).uniform(0.7, 1.8)
         env = FishingSim(seed=seed + episode, difficulty=difficulty)
+        # Train the catch-bar policy separately; the visible shake prompt is
+        # handled by the Enter action in play/AI mode.
+        env.phase = "FISHING"
         obs = env.observe_pixels()
         epsilon = max(0.04, 1.0 - episode / max(1, episodes))
         while not env.done:
@@ -215,11 +257,11 @@ def train(episodes: int, output: Path, seed: int = 7):
     print(f"Saved vision-based policy: {output}")
 
 
-def play(model_path: Path | None, difficulty: float, human: bool):
+def play(model_path: Path | None, difficulty: float, human: bool, lure_speed: float = 0.25):
     model = None
     if model_path and model_path.exists():
         model, _ = VisionQLearner.load(model_path)
-    env = FishingSim(difficulty=difficulty)
+    env = FishingSim(difficulty=difficulty, lure_speed=lure_speed)
     held = False
     result_text = ""
     window = "FischAI - OpenCV fishing simulator"
@@ -244,14 +286,20 @@ def play(model_path: Path | None, difficulty: float, human: bool):
                 env.reset()
                 result_text = "New round!"
             continue
+        pixels = detect_screen(frame)
+        if env.phase == "SHAKE":
+            # The AI recognises the visible prompt and presses Enter once per frame.
+            # Human mode requires an actual Enter key press.
+            enter = (key in (10, 13)) if human else pixels["shake_prompt"] > 0.5
+        else:
+            enter = False
         if human:
             action = 1 if held or key == ord(" ") else 0
-        elif model:
-            pixels = detect_screen(frame)
+        elif model and env.phase == "FISHING":
             action = model.act(pixels)
         else:
             action = 0
-        env.step(action)
+        env.step(action, enter=enter)
         if env.done:
             result_text = "Caught! Press R for another round." if env.caught else "Escaped. Press R to retry."
     cv2.destroyAllWindows()
@@ -266,16 +314,20 @@ def main():
     p_train.add_argument("--model", type=Path, default=Path("models/vision_fishing_agent.json"))
     p_play = sub.add_parser("play", help="play the visual simulator yourself")
     p_play.add_argument("--difficulty", type=float, default=1.0)
+    p_play.add_argument("--lure-speed", type=float, default=0.25,
+                        help="0.05-1.0; lower values take longer to get a bite")
     p_ai = sub.add_parser("ai", help="watch a saved AI play")
     p_ai.add_argument("--model", type=Path, default=Path("models/vision_fishing_agent.json"))
     p_ai.add_argument("--difficulty", type=float, default=1.0)
+    p_ai.add_argument("--lure-speed", type=float, default=0.25,
+                      help="0.05-1.0; lower values take longer to get a bite")
     args = parser.parse_args()
     if args.command == "train":
         train(args.episodes, args.model, args.seed)
     elif args.command == "play":
-        play(None, args.difficulty, True)
+        play(None, args.difficulty, True, args.lure_speed)
     else:
-        play(args.model, args.difficulty, False)
+        play(args.model, args.difficulty, False, args.lure_speed)
 
 
 if __name__ == "__main__":
