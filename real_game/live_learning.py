@@ -223,9 +223,14 @@ def run_live_learning(output: Path | None = None, monitor: int = 1, fps: int = 8
                 model_status["tap"] += int(str(row.get("label", "")).upper() == "TAP")
                 model_status["hold"] += int(str(row.get("label", "")).upper() == "HOLD")
     if model_path.exists():
-        model_status["text"] = "MODEL LOADED - WILL UPDATE AS YOU FISH"
+        if sync_status.startswith("GITHUB SYNCED"):
+            model_status["text"] = "GITHUB MODEL LOADED"
+        elif sync_status.startswith("GITHUB NOT CONNECTED"):
+            model_status["text"] = "LOCAL MODEL - GITHUB NOT CONNECTED"
+        else:
+            model_status["text"] = "MODEL LOADED - WILL UPDATE AS YOU FISH"
     else:
-        model_status["text"] = "WAITING FOR FIRST TRAINING"
+        model_status["text"] = sync_status if sync_status.startswith("GITHUB") else "WAITING FOR FIRST TRAINING"
     print(f"Videos and labels are stored locally in: {dataset.resolve()}")
 
     listener = mouse.Listener(on_click=on_click)
